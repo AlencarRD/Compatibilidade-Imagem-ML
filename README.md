@@ -6,6 +6,7 @@ Lê o título do anúncio e escreve as compatibilidades na foto da peça.
 
 1. Dê dois cliques em `abrir.bat`.
 2. Arraste uma ou várias fotos (ou uma pasta) para a janela, ou clique em **Adicionar fotos**.
+   O **✕** ao lado do nome tira só aquela foto da lista (o arquivo não é apagado).
 3. Cole o título. A lista e a imagem aparecem na hora.
 4. Corrija a lista se precisar e clique em **Salvar esta foto** ou **Salvar todas**.
 
@@ -33,6 +34,11 @@ mais. Use a foto original da peça, sem a moldura da loja, e confira o resultado
 Na primeira vez em um computador, o `abrir.bat` instala o necessário (cerca de
 350 MB, precisa de internet e de Python instalado).
 
+**Sobras no recorte:** a opção **Apagar sobras soltas na borda** já vem marcada.
+Se ainda sobrar algo, clique em cima dele na imagem. **Desfazer o último apagar**
+volta atrás. Só dá para apagar o que está separado da peça. Em kit com peça
+pequena encostada na borda da foto, desmarque a opção.
+
 ## Veículo não reconhecido
 
 Abra `veiculos.csv` no Bloco de Notas e acrescente uma linha:
@@ -46,5 +52,6 @@ Abra `veiculos.csv` no Bloco de Notas e acrescente uma linha:
 | `titulo.py` | lê o título |
 | `imagem.py` | desenha a imagem (cores, faixas e letra) |
 | `recorte.py` | tira o fundo da peça |
+| `sobras.py` | apaga o que sobrou do recorte |
 | `veiculos.csv` | lista de veículos |
 | `test_titulo.py` | testes da leitura de títulos |

@@ -9,6 +9,7 @@ from tkinterdnd2 import DND_FILES, TkinterDnD
 
 import imagem
 import recorte
+import sobras
 import titulo
 
 EXTENSOES = (".jpg", ".jpeg", ".png", ".webp", ".bmp")
@@ -25,7 +26,7 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper):
         self.geometry("1240x720")
         self.minsize(1100, 680)
 
-        self.itens = []  # {"caminho", "titulo", "linhas", "botao"}
+        self.itens = []  # {"caminho", "titulo", "linhas", "quadro", "botao"}
         self.atual = None
         self._espera = None
         self._previa = None
@@ -33,6 +34,7 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper):
         self.fundos = imagem.listar_fundos()
         self.fundo = ctk.StringVar(value=self._fundo_salvo())
         self.tirar_fundo = ctk.BooleanVar(value=True)
+        self.limpar_sobras = ctk.BooleanVar(value=True)
         self._recortando = set()  # fotos sendo recortadas agora
         self._erros = {}  # foto -> motivo de não ter recortado
 
@@ -61,6 +63,16 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper):
         self.rotulo_previa = ctk.CTkLabel(
             self, text="Arraste as fotos para cá\nou clique em \"Adicionar fotos\".")
         self.rotulo_previa.grid(row=0, column=1, sticky="nsew")
+        self.rotulo_previa.bind("<Button-1>", self._clicou_previa)
+
+    def _sem_previa(self, texto):
+        # O CustomTkinter falha ao "esvaziar" uma imagem: trocamos o quadro inteiro.
+        self.rotulo_previa.destroy()
+        self._previa = None
+        self.rotulo_previa = ctk.CTkLabel(self, text=texto)
+        self.rotulo_previa.grid(row=0, column=1, sticky="nsew")
+        self.rotulo_previa.bind("<Button-1>", self._clicou_previa)
+        self._aceitar_arrastados(self.rotulo_previa)
 
     def _criar_edicao(self):
         quadro = ctk.CTkFrame(self, width=340)
@@ -73,6 +85,13 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper):
                           command=self._trocar_fundo).pack(padx=10)
         ctk.CTkCheckBox(quadro, text="Tirar o fundo da foto", variable=self.tirar_fundo,
                         command=self._redesenhar).pack(anchor="w", padx=10, pady=(10, 0))
+        ctk.CTkCheckBox(quadro, text="Apagar sobras soltas na borda",
+                        variable=self.limpar_sobras, command=self._redesenhar
+                        ).pack(anchor="w", padx=10, pady=(8, 0))
+        ctk.CTkLabel(quadro, text="Sobrou algo? Clique em cima, na imagem.").pack(
+            anchor="w", padx=10, pady=(6, 0))
+        ctk.CTkButton(quadro, text="Desfazer o último apagar", fg_color="gray40",
+                      command=self.desfazer).pack(fill="x", padx=10, pady=(2, 0))
 
         ctk.CTkLabel(quadro, text="Título do anúncio").pack(
             anchor="w", padx=10, pady=(10, 2))
@@ -82,7 +101,7 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper):
 
         ctk.CTkLabel(quadro, text="Compatibilidades (pode corrigir, uma por linha)").pack(
             anchor="w", padx=10, pady=(15, 2))
-        self.caixa_linhas = ctk.CTkTextbox(quadro, width=320, height=200, wrap="word")
+        self.caixa_linhas = ctk.CTkTextbox(quadro, width=320, height=130, wrap="word")
         self.caixa_linhas.pack(padx=10)
         self.caixa_linhas.bind("<KeyRelease>", lambda e: self._agendar(self._editou_linhas))
 
@@ -144,14 +163,19 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper):
             nome = Path(caminho).stem
             linhas = titulo.extrair(nome)
             item = {"caminho": caminho, "titulo": nome if linhas else "",
-                    "linhas": linhas}
-            posicao = len(self.itens)
+                    "linhas": linhas, "cliques": [], "cache": (None, None)}
+            item["quadro"] = quadro = ctk.CTkFrame(self.lista, fg_color="transparent")
+            quadro.pack(fill="x", pady=1)
+            ctk.CTkButton(
+                quadro, text="✕", width=28, fg_color="transparent",
+                text_color=("black", "white"), hover_color=("#e06666", "#a33"),
+                command=lambda i=item: self.remover(i)).pack(side="right")
             item["botao"] = ctk.CTkButton(
-                self.lista, text=Path(caminho).name[:28], anchor="w",
+                quadro, text=Path(caminho).name[:24], width=160, anchor="w",
                 fg_color="transparent", text_color=("black", "white"),
-                command=lambda p=posicao: self.selecionar(p))
-            item["botao"].pack(fill="x", pady=1)
-            self._aceitar_arrastados(item["botao"])
+                command=lambda i=item: self.selecionar(self.itens.index(i)))
+            item["botao"].pack(side="left", fill="x", expand=True)
+            self._aceitar_arrastados(quadro)
             self.itens.append(item)
         if caminhos:
             self.selecionar(len(self.itens) - len(caminhos))
@@ -160,14 +184,32 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper):
                 "Arquivos ignorados",
                 f"{ignorados} item(ns) não eram fotos ({', '.join(EXTENSOES)}).")
 
+    def remover(self, item):
+        """Tira só esta foto da lista. O arquivo no computador não é apagado."""
+        self._aplicar_pendente()
+        posicao = self.itens.index(item)
+        item["quadro"].destroy()
+        del self.itens[posicao]
+        if not self.itens:
+            self.limpar()
+            return
+        atual = self.atual
+        if atual > posicao or atual == len(self.itens):
+            atual -= 1
+        self.atual = None
+        self.selecionar(atual)
+
     def limpar(self):
+        if self._espera:
+            self.after_cancel(self._espera[0])
+            self._espera = None
         for item in self.itens:
-            item["botao"].destroy()
+            item["quadro"].destroy()
         self.itens, self.atual, self._previa = [], None, None
         self.caixa_titulo.delete("1.0", "end")
         self.caixa_linhas.delete("1.0", "end")
         self.aviso.configure(text="")
-        self.rotulo_previa.configure(image=None, text="Lista vazia.")
+        self._sem_previa("Lista vazia. Arraste as fotos para cá.")
 
     def selecionar(self, posicao):
         self._aplicar_pendente()
@@ -248,10 +290,47 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper):
     def _montar(self, item):
         caminho = item["caminho"]
         if self.tirar_fundo.get():
-            foto = recorte.recortar(caminho)
+            foto = self._peca(item)
         else:
             foto = imagem.abrir_foto(caminho)
         return imagem.montar(foto, item["linhas"], self.fundos.get(self.fundo.get()))
+
+    def _peca(self, item):
+        """Recorte já sem as sobras (guardado para não refazer a cada tecla)."""
+        chave = (self.limpar_sobras.get(), tuple(item["cliques"]))
+        if item["cache"][0] != chave:
+            peca = sobras.limpar(recorte.recortar(item["caminho"]), *chave)
+            item["cache"] = (chave, peca)
+        return item["cache"][1]
+
+    # ---------- apagar sobras ----------
+    def _clicou_previa(self, evento):
+        if self.atual is None or self._previa is None or not self.tirar_fundo.get():
+            return
+        item, quadro = self.itens[self.atual], self.rotulo_previa
+        if recorte.pronta(item["caminho"]) is None:
+            return
+        lado = quadro._apply_widget_scaling(TAMANHO_PREVIA)
+        x = (evento.x_root - quadro.winfo_rootx() - (quadro.winfo_width() - lado) / 2)
+        y = (evento.y_root - quadro.winfo_rooty() - (quadro.winfo_height() - lado) / 2)
+        peca = self._peca(item)
+        ponto = imagem.ponto_na_foto(peca, self.fundos.get(self.fundo.get()),
+                                     x * imagem.TAMANHO / lado, y * imagem.TAMANHO / lado)
+        if ponto is None:
+            return
+        if sobras.apagar_pedaco(peca, *ponto) is None:
+            self.aviso.configure(
+                text="Ali não há pedaço solto. O que encosta na peça não dá para apagar.")
+            return
+        item["cliques"].append(ponto)
+        self._mostrar()
+
+    def desfazer(self):
+        if self.atual is None or not self.itens[self.atual]["cliques"]:
+            self.aviso.configure(text="Não há clique para desfazer nesta foto.")
+            return
+        self.itens[self.atual]["cliques"].pop()
+        self._mostrar()
 
     def _recortar_em_segundo_plano(self, caminho):
         # O recorte demora alguns segundos: roda à parte para a janela não travar.
@@ -284,8 +363,7 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper):
                 self.aviso.configure(
                     text=f"Não consegui tirar o fundo: {self._erros[caminho]}")
             else:
-                self._previa = None
-                self.rotulo_previa.configure(image=None, text="Tirando o fundo...")
+                self._sem_previa("Tirando o fundo...")
                 self.aviso.configure(text="Aguarde alguns segundos.")
                 self._recortar_em_segundo_plano(caminho)
             return

@@ -44,8 +44,9 @@ def abrir_foto(caminho):
     return ImageOps.exif_transpose(Image.open(caminho)).convert("RGBA")
 
 
-def cortar_sobras(foto, margem=15):
-    """Corta a sobra transparente ou branca para a peça aparecer maior."""
+def caixa_util(foto, margem=15):
+    """Área da foto sem a sobra transparente ou branca, para a peça aparecer maior."""
+    inteira = (0, 0, *foto.size)
     largura, altura = foto.size
     alfa = foto.getchannel("A")
     if alfa.getextrema()[0] < 255:
@@ -53,16 +54,34 @@ def cortar_sobras(foto, margem=15):
     else:
         cantos = [(0, 0), (largura - 1, 0), (0, altura - 1), (largura - 1, altura - 1)]
         if any(min(foto.getpixel(c)[:3]) < 240 for c in cantos):
-            return foto
+            return inteira
         cores = foto.convert("RGB")
         diferenca = ImageChops.difference(cores, Image.new("RGB", foto.size, "white"))
         caixa = diferenca.convert("L").point(lambda v: 255 if v > 18 else 0).getbbox()
     if not caixa:
-        return foto
-    return foto.crop((
-        max(caixa[0] - margem, 0), max(caixa[1] - margem, 0),
-        min(caixa[2] + margem, largura), min(caixa[3] + margem, altura),
-    ))
+        return inteira
+    return (max(caixa[0] - margem, 0), max(caixa[1] - margem, 0),
+            min(caixa[2] + margem, largura), min(caixa[3] + margem, altura))
+
+
+def _encaixe(foto, fundo):
+    """Devolve (recorte da foto, x, y, largura, altura) de onde a peça é desenhada."""
+    com_logo = fundo and "com logo" in Path(fundo).stem.lower()
+    x1, y1, x2, y2 = AREA_FOTO_COM_LOGO if com_logo else AREA_FOTO
+    caixa = caixa_util(foto)
+    largura, altura = caixa[2] - caixa[0], caixa[3] - caixa[1]
+    escala = min((x2 - x1) / largura, (y2 - y1) / altura)
+    w, h = max(round(largura * escala), 1), max(round(altura * escala), 1)
+    return caixa, x1 + (x2 - x1 - w) // 2, y1 + (y2 - y1 - h) // 2, w, h
+
+
+def ponto_na_foto(foto, fundo, x, y):
+    """Converte um ponto da imagem pronta em ponto da foto (None se for fora)."""
+    caixa, px, py, w, h = _encaixe(foto, fundo)
+    if not (px <= x < px + w and py <= y < py + h):
+        return None
+    return (int(caixa[0] + (x - px) * (caixa[2] - caixa[0]) / w),
+            int(caixa[1] + (y - py) * (caixa[3] - caixa[1]) / h))
 
 
 def _quebrar(texto, fonte, largura):
@@ -91,20 +110,15 @@ def _ajustar_lista(linhas, largura, altura):
 
 def montar(foto, linhas, fundo=None):
     """Recebe a foto (já aberta), as linhas e o fundo; devolve a imagem pronta."""
-    area = AREA_FOTO
     if fundo:
         tela = ImageOps.fit(Image.open(fundo).convert("RGB"), (TAMANHO, TAMANHO),
                             Image.LANCZOS)
-        nome = Path(fundo).stem.lower()
-        if "com logo" in nome:
-            area = AREA_FOTO_COM_LOGO
     else:
         tela = Image.new("RGB", (TAMANHO, TAMANHO), "white")
 
-    x1, y1, x2, y2 = area
-    peca = ImageOps.contain(cortar_sobras(foto), (x2 - x1, y2 - y1), Image.LANCZOS)
-    tela.paste(peca, (x1 + (x2 - x1 - peca.width) // 2,
-                      y1 + (y2 - y1 - peca.height) // 2), peca)
+    caixa, x, y, w, h = _encaixe(foto, fundo)
+    peca = foto.crop(caixa).resize((w, h), Image.LANCZOS)
+    tela.paste(peca, (x, y), peca)
 
     desenho = ImageDraw.Draw(tela)
     desenho.rectangle(FAIXA_TITULO, fill=VERMELHO)
