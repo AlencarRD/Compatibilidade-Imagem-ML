@@ -136,7 +136,8 @@ def _jpeg(pronta, qualidade):
 def previa(pedido):
     with _trabalho:
         pronta, cliques = montar(pedido)
-    avisos, corrigidas, sem_base = conferir.conferir(_linhas(pedido))
+    avisos, corrigidas, sem_base = conferir.tudo(
+        _linhas(pedido), str(pedido.get("titulo", "")), str(pedido.get("lista", "")))
     return {"imagem": base64.b64encode(_jpeg(pronta, 85)).decode(), "cliques": cliques,
             "avisos": avisos, "corrigidas": corrigidas, "sem_base": sem_base}
 

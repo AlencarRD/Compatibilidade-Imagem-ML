@@ -58,9 +58,11 @@ a resposta de volta e salvar. A versão anterior fica em `veiculos_anterior.csv`
 
 ## Conferir com a FIPE
 
-Embaixo da imagem o programa avisa quando o carro não existiu naquele ano, com
-aquele motor ou combustível. **Corrigir** ajusta a lista; **Ignorar** mantém como
-está. Ele não sabe se a peça serve no carro, e não confere 4x4 nem versão.
+Embaixo da imagem o programa avisa quando o carro não existiu daquele jeito:
+ano, motor, combustível, tração, câmbio, válvulas, turbo e versão. Ele olha as
+linhas da imagem, o título e a lista colada. **Corrigir** ajusta as linhas da
+imagem (o título você corrige à mão); **Ignorar** mantém como está. Ele não sabe
+se a peça serve no carro.
 
 `baixar_fipe.py` baixa os carros (limite diário do serviço: rode de novo no dia
 seguinte para continuar). Só as marcas em `carros_fipe_completas.txt` são

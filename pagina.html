@@ -86,7 +86,9 @@ const avisar = texto => { $("aviso").textContent = texto; };
 const linhasDe = texto => texto.split("\n").map(l => l.trim()).filter(Boolean);
 const pedido = f => ({id: f.id, linhas: f.linhas, fundo: $("fundo").value,
   tirar: $("tirar").checked, limpar: $("limpar").checked, cliques: f.cliques,
-  nome: f.nome.replace(/\.[^.]+$/, "")});
+  titulo: f.titulo, lista: f.lista, nome: f.nome.replace(/\.[^.]+$/, "")});
+// O que foi ignorado: se o texto mudar, o aviso volta.
+const chave = f => [f.linhas.join("\n"), f.titulo, f.lista].join("\n--\n");
 
 async function adicionar(arquivos) {
   const primeira = fotos.length;
@@ -153,13 +155,13 @@ async function mostrar(clique) {
   $("vazio").hidden = true;
   avisar(f.ignoradas.length ? "Ficou de fora (veículo desconhecido):\n" + f.ignoradas.slice(0, 3).join("\n")
          : f.linhas.length ? "Confira a lista antes de salvar." : "Digite o título do anúncio.");
-  const ignorado = f.ignorado === f.linhas.join("\n");
+  const ignorado = f.ignorado === chave(f);
   const erro = !ignorado && dados.avisos.length > 0;
   $("alerta").className = erro ? "erro" : "";
   $("alerta").textContent = ignorado ? "Avisos da FIPE ignorados nesta foto."
     : erro ? "⚠ Confira:\n" + dados.avisos.join("\n")
     : dados.sem_base.length ? "Não conferido (marca fora da base): " + dados.sem_base.join(", ")
-    : f.linhas.length ? "✓ Carros e anos conferem com a FIPE." : "";
+    : f.linhas.length ? "✓ Confere com a FIPE." : "";
   $("corrigir").hidden = $("ignorar").hidden = !erro;
   $("corrigir").disabled = f.corrigidas.join("\n") === f.linhas.join("\n");
 }
@@ -180,7 +182,7 @@ async function ler(f) {
 }
 
 // Os textos são guardados na hora, para não se perderem ao trocar de foto.
-$("titulo").oninput = () => { const f = fotos[atual]; if (f) { f.titulo = $("titulo").value; if (!f.lista.trim()) depois(ler); } };
+$("titulo").oninput = () => { const f = fotos[atual]; if (f) { f.titulo = $("titulo").value; depois(f.lista.trim() ? () => mostrar() : ler); } };
 $("lista").oninput = () => { const f = fotos[atual]; if (f) { f.lista = $("lista").value; depois(ler); } };
 $("linhas").oninput = () => { const f = fotos[atual]; if (f) { f.linhas = linhasDe($("linhas").value); depois(() => mostrar()); } };
 $("motor").onchange = () => fotos.filter(f => f.lista.trim()).forEach(ler);
@@ -229,7 +231,7 @@ $("corrigir").onclick = () => {
   $("linhas").value = f.linhas.join("\n");
   mostrar();
 };
-$("ignorar").onclick = () => { fotos[atual].ignorado = fotos[atual].linhas.join("\n"); mostrar(); };
+$("ignorar").onclick = () => { fotos[atual].ignorado = chave(fotos[atual]); mostrar(); };
 
 async function listarProntas() {
   const {fundos, arquivos} = await chamar("/api/inicio");
@@ -265,7 +267,7 @@ async function salvarFotos(escolhidas) {
     try {
       if (!f.linhas.length) throw new Error("sem compatibilidades");
       const {avisos} = await chamar("/api/previa", pedido(f));
-      if (avisos.length && f.ignorado !== f.linhas.join("\n")) {
+      if (avisos.length && f.ignorado !== chave(f)) {
         if (escolhidas.length > 1) throw new Error("aviso da FIPE (Corrigir ou Ignorar)");
         if (!confirm("Esta lista não bate com a FIPE. Salvar mesmo assim?")) continue;
       }

@@ -89,11 +89,18 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper):
         ctk.CTkButton(self.botoes_alerta, text="Ignorar", fg_color="gray40",
                       command=self.ignorar).pack(side="left", padx=5)
 
+    def _conferir(self, item):
+        return conferir.tudo(item["linhas"], item["titulo"], item["lista"])
+
+    def _chave(self, item):
+        """O que foi ignorado: se mudar o texto, o aviso volta."""
+        return (list(item["linhas"]), item["titulo"], item["lista"])
+
     def _pendencias(self, item):
         """Avisos da FIPE que ainda não foram corrigidos nem ignorados."""
-        if item.get("ignorado") == item["linhas"]:
+        if item.get("ignorado") == self._chave(item):
             return []
-        return conferir.conferir(item["linhas"])[0]
+        return self._conferir(item)[0]
 
     def _atualizar_alerta(self):
         if self.atual is None:
@@ -101,8 +108,8 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper):
             self.botoes_alerta.pack_forget()
             return
         item = self.itens[self.atual]
-        avisos, corrigidas, sem_base = conferir.conferir(item["linhas"])
-        if item.get("ignorado") == item["linhas"]:
+        avisos, corrigidas, sem_base = self._conferir(item)
+        if item.get("ignorado") == self._chave(item):
             texto, avisos = "Avisos da FIPE ignorados nesta foto.", []
         elif avisos:
             texto = "⚠ Confira:\n" + "\n".join(avisos[:3])
@@ -111,7 +118,7 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper):
         elif sem_base:
             texto = f"Não conferido (marca fora da base): {', '.join(sem_base)}"
         else:
-            texto = "✓ Carros e anos conferem com a FIPE." if item["linhas"] else ""
+            texto = "✓ Confere com a FIPE." if item["linhas"] else ""
         self.texto_alerta.configure(
             text=texto, text_color=("#b00020", "#ff8a80") if avisos else ("gray25", "gray75"))
         if avisos:
@@ -126,7 +133,7 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper):
         if self.atual is None:
             return
         item = self.itens[self.atual]
-        item["linhas"] = conferir.conferir(item["linhas"])[1]
+        item["linhas"] = self._conferir(item)[1]
         self._preencher(self.caixa_linhas, "\n".join(item["linhas"]))
         self._mostrar()
 
@@ -135,7 +142,7 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper):
         if self.atual is None:
             return
         item = self.itens[self.atual]
-        item["ignorado"] = list(item["linhas"])
+        item["ignorado"] = self._chave(item)
         self._atualizar_alerta()
 
     def _preparar_recorte(self):
@@ -373,6 +380,7 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper):
             return
         item["titulo"] = texto
         if item["lista"]:  # a lista completa colada vale mais que o título
+            self._atualizar_alerta()
             return
         item["linhas"] = titulo.extrair(texto)
         self._preencher(self.caixa_linhas, "\n".join(item["linhas"]))
