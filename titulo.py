@@ -33,6 +33,28 @@ APELIDOS_DE_MARCA = {"chevrolet": ["gm"], "volkswagen": ["vw"],
                      "mercedes-benz": ["mercedes"]}
 
 
+# Grafias juntas que viram palavra comum (nome de peça) não são criadas.
+PALAVRAS_COMUNS = frozenset({"escudo"})
+# Família em que a geração (G5, G6...) escrita em um carro vale para os outros
+# do mesmo título, com as gerações que cada um teve.
+FAMILIA_G = {"Gol": range(1, 9), "Saveiro": range(1, 9),
+             "Voyage": (1, 2, 3, 5, 6, 7, 8), "Parati": range(1, 5)}
+COM_GERACAO = re.compile(r"(.+) G([1-8])")
+
+
+def _grafias(apelido):
+    """O mesmo nome junto, separado ou com hífen ("santa fe" e "santafe").
+
+    Só quando cada parte tem 2 letras ou mais: separar "a-20" ou "e-scudo"
+    criaria trechos que aparecem em qualquer título.
+    """
+    partes = re.split(r"[ -]", apelido)
+    if len(partes) < 2 or min(map(len, partes)) < 2:
+        return []
+    return [g for g in (sep.join(partes) for sep in ("", " ", "-"))
+            if g != apelido and g not in PALAVRAS_COMUNS]
+
+
 def normalizar(texto):
     """Minúsculas e sem acentos, para comparar sem errar por digitação."""
     decomposto = unicodedata.normalize("NFKD", texto.lower())
@@ -53,6 +75,12 @@ def carregar_veiculos(caminho=ARQUIVO_VEICULOS):
                 apelido = normalizar(apelido.strip())
                 if apelido:
                     veiculos.append((apelido, marca, modelo))
+    escritos = {apelido for apelido, _, _ in veiculos}
+    for apelido, marca, modelo in list(veiculos):
+        for grafia in _grafias(apelido):
+            if grafia not in escritos:  # o que está no arquivo tem prioridade
+                escritos.add(grafia)
+                veiculos.append((grafia, marca, modelo))
     veiculos.sort(key=lambda v: len(v[0]), reverse=True)
     return veiculos
 
@@ -141,6 +169,21 @@ def _achar_anos(texto):
     return achados
 
 
+def _espalhar_geracao(carros):
+    """Dá a geração aos carros da família que foram escritos sem ela."""
+    escritas = set()
+    for marca, modelo in carros:
+        m = COM_GERACAO.fullmatch(modelo)
+        if m and marca == "Volkswagen" and m.group(1) in FAMILIA_G:
+            escritas.add(int(m.group(2)))
+    if len(escritas) != 1:  # duas gerações diferentes: não dá para adivinhar
+        return carros
+    g = escritas.pop()
+    return [(marca, f"{modelo} G{g}")
+            if marca == "Volkswagen" and g in FAMILIA_G.get(modelo, ()) else (marca, modelo)
+            for marca, modelo in carros]
+
+
 def extrair(titulo, veiculos=None):
     """Devolve uma lista como ["Fiat - Fiorino 2017 a 2021", ...]."""
     veiculos = veiculos if veiculos is not None else carregar_veiculos()
@@ -164,7 +207,7 @@ def extrair(titulo, veiculos=None):
 
     linhas = []
     for lista, periodos in grupos:
-        for marca, modelo in lista:
+        for marca, modelo in _espalhar_geracao(lista):
             linha = f"{marca} - {modelo}"
             if periodos:
                 linha += " " + " / ".join(periodos)

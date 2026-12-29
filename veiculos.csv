@@ -98,8 +98,8 @@ Honda;HR-V;hr-v|hrv
 Honda;WR-V;wr-v|wrv
 Honda;CR-V;cr-v|crv
 Hyundai;HB20;hb20
-Hyundai;HB20S;hb20s
-Hyundai;HB20X;hb20x
+Hyundai;HB20S;hb20s|hb20 s
+Hyundai;HB20X;hb20x|hb20 x
 Hyundai;Creta;creta
 Hyundai;Tucson;tucson
 Hyundai;ix35;ix35
@@ -352,3 +352,10 @@ Subaru;Forester;forester
 Subaru;Impreza;impreza
 Suzuki;Baleno;baleno
 Volvo;XC60;xc60
+Volkswagen;SpaceCross;spacecross|space cross
+Ford;F-150;f-150|f150|f 150
+Ford;Bronco;bronco
+Ford;Transit;transit
+Hyundai;Kona;kona
+Honda;ZR-V;zr-v|zrv|zr v
+Jeep;Gladiator;gladiator

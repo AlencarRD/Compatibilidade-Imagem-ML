@@ -49,6 +49,21 @@ def aprender(linhas, caminho=titulo.ARQUIVO_VEICULOS):
     return novos
 
 
+NAO_RECONHECIDOS = titulo.ARQUIVO_VEICULOS.with_name("titulos_nao_reconhecidos.txt")
+
+
+def anotar_nao_reconhecido(anuncio, caminho=None):
+    """Guarda o título em que nenhum carro foi reconhecido, sem repetir."""
+    caminho = caminho or NAO_RECONHECIDOS
+    anuncio = " ".join(anuncio.split())[:120]
+    if not anuncio or titulo.extrair(anuncio):
+        return
+    ja = caminho.read_text(encoding="utf-8").splitlines() if caminho.exists() else []
+    if anuncio not in ja:
+        with caminho.open("a", encoding="utf-8") as arquivo:
+            arquivo.write(anuncio + "\n")
+
+
 def conferir(texto):
     """Limpa um texto colado (de uma IA, por exemplo). Devolve (texto, erros)."""
     linhas, erros = [], []

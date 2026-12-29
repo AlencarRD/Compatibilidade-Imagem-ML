@@ -171,6 +171,7 @@ def salvar(pedido):
         PRONTAS.mkdir(exist_ok=True)
         arquivo = PRONTAS / f"{date.today()}_{nome}_{uuid.uuid4().hex[:6]}.jpg"
         arquivo.write_bytes(_jpeg(pronta, 95))
+        banco.anotar_nao_reconhecido(str(pedido.get("titulo", "")))
         novos = banco.aprender(linhas)
     return {"arquivo": arquivo.name, "novos": novos}
 

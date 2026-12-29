@@ -577,6 +577,7 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper):
         destino = imagem.salvar(self._montar(item), item["caminho"])
         self._ultima_pasta = destino.parent
         # Carro que ainda não estava no banco passa a ser reconhecido no título.
+        banco.anotar_nao_reconhecido(item.get("titulo", ""))
         self._aprendidos += banco.aprender(item["linhas"])
         return destino
 
