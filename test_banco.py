@@ -32,8 +32,8 @@ class TestBanco(unittest.TestCase):
         self.assertEqual(self.arquivo.read_text(encoding="utf-8"), antes)
 
     def test_modelo_numerico_exige_a_marca(self):
-        banco.aprender(["BMW - 320 2015 a 2018"], self.arquivo)
-        self.assertIn("BMW;320;bmw 320", self.arquivo.read_text(encoding="utf-8"))
+        banco.aprender(["BMW - 999 2015 a 2018"], self.arquivo)
+        self.assertIn("BMW;999;bmw 999", self.arquivo.read_text(encoding="utf-8"))
 
     def test_confere_o_que_veio_da_ia(self):
         texto, erros = banco.conferir("```\nmarca;modelo;x\nBYD;Dolphin;dolphin\n```")

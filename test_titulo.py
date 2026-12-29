@@ -1,5 +1,7 @@
 import unittest
 
+import titulo
+
 from titulo import extrair
 
 
@@ -34,6 +36,25 @@ class TestTitulo(unittest.TestCase):
 
     def test_sem_veiculo(self):
         self.assertEqual(extrair("Parafuso universal 10/15"), [])
+
+
+class TestNomesCurtos(unittest.TestCase):
+    VEICULOS = [("audi a4", "Audi", "A4"), ("gol", "Volkswagen", "Gol"),
+                ("d20", "Chevrolet", "D20"), ("a4", "Audi", "A4")]
+
+    def test_sozinho_reconhece_e_pede_conferencia(self):
+        self.assertEqual(titulo.extrair("Painel D20 1995", self.VEICULOS),
+                         ["Chevrolet - D20 1995"])
+        self.assertIn("Confira", titulo.duvidas("Painel D20 1995", self.VEICULOS)[0])
+
+    def test_com_marca_nao_tem_duvida(self):
+        for texto in ("Painel Audi A4 2015", "Lanterna GM D20 1995", "D20 Chevrolet 1995"):
+            self.assertEqual(titulo.duvidas(texto, self.VEICULOS), [], texto)
+
+    def test_ignorado_quando_ha_carro_de_nome_claro(self):
+        texto = "Parafuso A4 Gol 2015"
+        self.assertEqual(titulo.extrair(texto, self.VEICULOS), ["Volkswagen - Gol 2015"])
+        self.assertIn("Ignorei", titulo.duvidas(texto, self.VEICULOS)[0])
 
 
 if __name__ == "__main__":

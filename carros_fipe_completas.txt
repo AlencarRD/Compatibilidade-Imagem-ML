@@ -2,3 +2,43 @@ Jeep
 Volkswagen
 Fiat
 Renault
+Chevrolet
+Ram|Rampage
+Peugeot
+Ford
+Ram
+Citroën
+Toyota
+Hyundai
+Honda
+Nissan
+Mitsubishi
+AM Gen
+ARROW
+ASTON MARTIN
+Acura
+Agrale
+Alfa Romeo
+Asia Motors
+Audi
+BAIC
+BMW
+BRM
+BYD
+Baby
+Bugre
+CAB Motors
+CBT Jipe
+CHANA
+CHANGAN
+Cadillac
+Caoa Changan
+Caoa Chery
+Caoa Chery/Chery
+Chrysler
+Cross Lander
+D2D Motors
+DFSK
+Daewoo
+Daihatsu
+Denza

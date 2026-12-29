@@ -20,6 +20,19 @@ ATE = re.compile(rf"\bate\s+({ANO})(?!\w|[.,]\d)")
 ANO_SOLTO = re.compile(rf"(?<![\w.,/-])({ANO4})(?!\w|[.,]\d)")
 
 
+# Nomes que também podem ser código, medida ou palavra comum. Sozinhos, pedem
+# conferência; se o título já tem um carro de nome claro, são ignorados. Com a
+# marca ao lado ("Audi A4", "GM D20") valem como qualquer outro.
+AMBIGUOS = frozenset("""
+a1 a3 a4 a5 a6 a7 q3 q5 rs4 s3 s4 tt x1 x3 x5 z3 xe xf qq j2 j3 c5 a10 a20 a-20
+c10 c-10 c20 c-20 d20 d-20 eos zoe rcz a160 a190 c180 c200 c250 c280 c300 300c
+118i 120i 318i 320i 320d 325i 328i 335i 520i panorama variant topic daily edge
+puma dart soul nitro suprema premio
+""".split())
+APELIDOS_DE_MARCA = {"chevrolet": ["gm"], "volkswagen": ["vw"],
+                     "mercedes-benz": ["mercedes"]}
+
+
 def normalizar(texto):
     """Minúsculas e sem acentos, para comparar sem errar por digitação."""
     decomposto = unicodedata.normalize("NFKD", texto.lower())
@@ -57,15 +70,44 @@ def _apagar(texto, inicio, fim):
     return texto[:inicio] + " " * (fim - inicio) + texto[fim:]
 
 
-def _achar_veiculos(texto, veiculos):
-    achados = []
+def _marca_ao_lado(antes, depois, marca):
+    nomes = [normalizar(marca), *APELIDOS_DE_MARCA.get(normalizar(marca), [])]
+    padrao = "|".join(map(re.escape, nomes))
+    return bool(re.search(rf"\b(?:{padrao})\s*[-:]?\s*$", antes)
+                or re.match(rf"\s*(?:{padrao})\b", depois))
+
+
+def _casar(texto, veiculos):
+    """Devolve ([(posição, apelido, marca, modelo, em dúvida)], texto sem eles)."""
+    original, achados = texto, []
     for apelido, marca, modelo in veiculos:
         padrao = rf"(?<![\w-]){re.escape(apelido)}(?![\w-])(\s+g[1-8](?!\w))?"
         for m in list(re.finditer(padrao, texto)):
             geracao = f" {m.group(1).strip().upper()}" if m.group(1) else ""
-            achados.append((m.start(), "veiculo", (marca, modelo + geracao)))
+            duvida = apelido in AMBIGUOS and not _marca_ao_lado(
+                original[:m.start()], original[m.end():], marca)
+            achados.append((m.start(), apelido, marca, modelo + geracao, duvida))
             texto = _apagar(texto, m.start(), m.end())
     return achados, texto
+
+
+def _achar_veiculos(texto, veiculos):
+    achados, texto = _casar(texto, veiculos)
+    ha_claro = any(not a[4] for a in achados)
+    return [(posicao, "veiculo", (marca, modelo))
+            for posicao, _, marca, modelo, duvida in achados
+            if not (duvida and ha_claro)], texto
+
+
+def duvidas(anuncio, veiculos=None):
+    """Avisos sobre os nomes curtos do título."""
+    veiculos = veiculos if veiculos is not None else carregar_veiculos()
+    achados, _ = _casar(normalizar(anuncio), veiculos)
+    ha_claro = any(not a[4] for a in achados)
+    return [f'Ignorei "{apelido.upper()}" ({marca} {modelo}): há outro carro no título.'
+            if ha_claro else
+            f'Confira: li "{apelido.upper()}" como {marca} {modelo}.'
+            for _, apelido, marca, modelo, duvida in sorted(achados) if duvida]
 
 
 def _achar_anos(texto):

@@ -57,9 +57,12 @@ class TestConferir(unittest.TestCase):
         lista = "Montadora: Jeep;\nModelo: Compass;\nAno: 2019, 2020;\nMotor: 2.5 Flex."
         self.assertTrue(tudo([], "", lista, carregar_base())[0])
 
+    def test_carro_conhecido_com_outro_nome_na_fipe_nao_acusa_erro(self):
+        avisos, _, sem_base = conferir(["Chevrolet - A10 1985"], carregar_base())
+        self.assertEqual((avisos, sem_base), ([], ["Chevrolet A10"]))
+
     def test_base_de_verdade(self):
         base = carregar_base()
-        self.assertNotIn("chevrolet", base)  # incompleta: não é conferida
         linhas = ["Jeep - Renegade, Compass 2017 a 2021", "Fiat - Mille 2010",
                   "Volkswagen - Gol G5, Voyage 2010 a 2012", "Fiat - Fiorino 2017 a 2021",
                   "Renault - Oroch 2018", "Volkswagen - T-Cross, Up 2020"]

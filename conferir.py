@@ -91,6 +91,14 @@ def _versoes(carros, modelo):
             or [c for c in carros if f" {nome} " in c[0]])
 
 
+def _conhecido(marca, modelo):
+    """O carro está no banco de reconhecimento (veiculos.csv)?"""
+    procurado = (titulo.normalizar(marca),
+                 titulo.normalizar(re.sub(r"\s+G[1-8]$", "", modelo)))
+    return any((titulo.normalizar(ma), titulo.normalizar(mo)) == procurado
+               for _, ma, mo in titulo.carregar_veiculos())
+
+
 def _escrever(anos):
     faixas = []
     for ano in sorted(anos):
@@ -280,7 +288,10 @@ def conferir(linhas, base=None):
         mudou = False
         for modelo in modelos:
             versoes = _versoes(carros, modelo)
-            if not versoes and titulo.normalizar(marca) in getattr(base, "parciais", ()):
+            # Carro conhecido que a FIPE chama por outro nome (BMW Série 3, A10):
+            # não dá para conferir, e acusar erro seria falso.
+            if not versoes and (titulo.normalizar(marca) in getattr(base, "parciais", ())
+                                or _conhecido(marca, modelo)):
                 if f"{marca} {modelo}" not in sem_base:
                     sem_base.append(f"{marca} {modelo}")
                 grupos.setdefault(" / ".join(periodos), []).append(modelo)
@@ -325,4 +336,4 @@ def tudo(linhas, anuncio="", lista_colada="", base=None):
         if aviso.split(": ", 1)[1] not in ditos:
             ditos.add(aviso.split(": ", 1)[1])
             avisos.append(f"{origem}: {aviso}")
-    return avisos, corrigidas, sem_base
+    return avisos + titulo.duvidas(anuncio), corrigidas, sem_base

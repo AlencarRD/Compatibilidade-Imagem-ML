@@ -165,7 +165,7 @@ async function mostrar(clique) {
   const ignorado = f.ignorado === chave(f);
   const erro = !ignorado && dados.avisos.length > 0;
   $("alerta").className = erro ? "erro" : "";
-  $("alerta").textContent = ignorado ? "Avisos da FIPE ignorados nesta foto."
+  $("alerta").textContent = ignorado ? "Avisos ignorados nesta foto."
     : erro ? "⚠ Confira:\n" + dados.avisos.join("\n")
     : dados.sem_base.length ? "Não conferido (ainda fora da base): " + dados.sem_base.join(", ")
     : f.linhas.length ? "✓ Confere com a FIPE." : "";
@@ -275,8 +275,8 @@ async function salvarFotos(escolhidas) {
       if (!f.linhas.length) throw new Error("sem compatibilidades");
       const {avisos} = await chamar("/api/previa", pedido(f));
       if (avisos.length && f.ignorado !== chave(f)) {
-        if (escolhidas.length > 1) throw new Error("aviso da FIPE (Corrigir ou Ignorar)");
-        if (!confirm("Esta lista não bate com a FIPE. Salvar mesmo assim?")) continue;
+        if (escolhidas.length > 1) throw new Error("há aviso (Corrigir ou Ignorar)");
+        if (!confirm("Há avisos sobre esta lista. Salvar mesmo assim?")) continue;
       }
       novos.push(...await salvar(f));
       salvas++;

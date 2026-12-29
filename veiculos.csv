@@ -139,3 +139,216 @@ Mitsubishi;L200;l200
 Mitsubishi;L200 Triton;l200 triton|triton
 Mitsubishi;Pajero;pajero
 Mitsubishi;ASX;asx
+Fiat;147;fiat 147
+Fiat;Brava;brava
+Fiat;Coupé;fiat coupe
+Fiat;Croma;fiat croma
+Fiat;Elba;elba
+Fiat;Freemont;freemont
+Fiat;Marea;marea
+Fiat;Oggi;oggi
+Fiat;Panorama;panorama
+Fiat;Prêmio;fiat premio|premio
+Fiat;Scudo;scudo|e-scudo
+Fiat;Spazio;spazio
+Fiat;Tempra;tempra
+Fiat;Tipo;fiat tipo
+Fiat;Titano;titano
+Fiat;124 Spider;fiat spider|124 spider
+Ram;700;ram 700
+Ram;1000;ram 1000
+Ram;1500;ram 1500
+Ram;2500;ram 2500|dodge ram 2500
+Ram;3500;ram 3500|dodge ram 3500
+Ram;Classic;ram classic
+Volkswagen;Apollo;apollo
+Volkswagen;Beetle;beetle|new beetle
+Volkswagen;Bora;bora
+Volkswagen;Brasília;brasilia
+Volkswagen;CC;passat cc|volkswagen cc|vw cc
+Volkswagen;Eos;vw eos|eos
+Volkswagen;Jetta Variant;jetta variant
+Volkswagen;Logus;logus
+Volkswagen;Passat Variant;passat variant
+Volkswagen;Pointer;pointer
+Volkswagen;Polo Classic;polo classic|classic polo
+Volkswagen;Quantum;quantum
+Volkswagen;Sharan;sharan
+Volkswagen;Tera;tera
+Volkswagen;TL;vw tl|volkswagen tl
+Volkswagen;Touareg;touareg
+Volkswagen;Variant;variant
+Chevrolet;A10;a10
+Chevrolet;A20;a20|a-20
+Chevrolet;Aveo;aveo
+Chevrolet;Blazer;blazer
+Chevrolet;Bonanza;bonanza
+Chevrolet;C10;c10|c-10
+Chevrolet;C20;c20|c-20
+Chevrolet;Calibra;chevrolet calibra
+Chevrolet;Camaro;camaro
+Chevrolet;Caravan;caravan
+Chevrolet;Chevette;chevette
+Chevrolet;Chevy 500;chevy 500|chevy
+Chevrolet;D20;d20|d-20
+Chevrolet;Equinox;equinox
+Chevrolet;Ipanema;ipanema
+Chevrolet;Kadett;kadett|kadette
+Chevrolet;Malibu;malibu
+Chevrolet;Marajó;marajo
+Chevrolet;Monza;monza
+Chevrolet;Omega;omega
+Chevrolet;Opala;opala|opalla
+Chevrolet;Silverado;silverado
+Chevrolet;Sonic;sonic
+Chevrolet;Suprema;suprema
+Chevrolet;Tigra;tigra
+Chevrolet;Veraneio;veraneio
+Ford;Belina;belina
+Ford;Corcel;corcel
+Ford;Del Rey;del rey|del hey
+Ford;Edge;edge
+Ford;F-1000;f1000|f-1000
+Ford;Maverick;maverick
+Ford;Mondeo;mondeo
+Ford;Mustang;mustang
+Ford;Pampa;pampa
+Ford;Royale;royale
+Ford;Taurus;taurus
+Ford;Verona;verona
+Ford;Versailles;versailles
+Renault;Kardian;kardian
+Renault;Laguna;laguna
+Renault;Twingo;twingo
+Renault;Twizy;twizy
+Renault;Zoe;zoe
+Toyota;4Runner;4runner
+Toyota;Camry;camry
+Toyota;Harrier;harrier
+Honda;Accord;accord
+Hyundai;Azera;azera
+Hyundai;Elantra;elantra
+Hyundai;ix55;ix55
+Hyundai;Sonata;sonata
+Hyundai;Veloster;veloster
+Hyundai;Veracruz;veracruz
+Jeep;Cherokee;cherokee|chrokee
+Jeep;Grand Cherokee;grand cherokee
+Jeep;Liberty;jeep liberty|liberty
+Jeep;Patriot;patriot|patirot
+Jeep;Wrangler;wrangler|wrangle
+Peugeot;106;peugeot 106
+Peugeot;306;peugeot 306
+Peugeot;405;peugeot 405
+Peugeot;407;peugeot 407
+Peugeot;408;peugeot 408
+Peugeot;5008;peugeot 5008
+Peugeot;607;peugeot 607
+Peugeot;Hoggar;hoggar
+Peugeot;RCZ;rcz
+Citroën;C2;citroen c2
+Citroën;C3 Picasso;c3 picasso
+Citroën;C4 Lounge;c4 lounge
+Citroën;C4 Pallas;c4 pallas
+Citroën;C5;citroen c5|c5
+Citroën;Basalt;basalt
+Citroën;Xantia;xantia
+Citroën;Xsara;xsara
+Mitsubishi;Lancer;lancer
+Mitsubishi;Outlander;outlander
+Mitsubishi;Pajero Dakar;pajero dakar
+Mitsubishi;Pajero Full;pajero full|pajero ful
+Mitsubishi;Pajero iO;pajero io
+Mitsubishi;Pajero Sport;pajero sport
+Mitsubishi;Pajero TR4;pajero tr4
+Asia;Topic;topic
+Audi;A1;audi a1|a1
+Audi;A3;audi a3|a3
+Audi;A4;audi a4|a4
+Audi;A5;audi a5|a5
+Audi;A6;audi a6|a6
+Audi;A7;audi a7|a7
+Audi;A8;audi a8
+Audi;Q2;audi q2
+Audi;Q3;audi q3|q3
+Audi;Q5;audi q5|q5
+Audi;RS4;rs4
+Audi;S3;audi s3|s3
+Audi;S4;audi s4|s4
+Audi;TT;audi tt|tt
+BMW;Série 1;serie 1|118i|120i
+BMW;Série 3;serie 3|318i|320i|320d|325i|328i|335i|bmw 318|bmw 320|bmw 325|bmw 330|bmw 3
+BMW;Série 5;serie 5|520i
+BMW;M3;bmw m3
+BMW;X1;bmw x1|x1
+BMW;X3;bmw x3|x3
+BMW;X5;bmw x5|x5
+BMW;Z3;bmw z3|z3
+BYD;Dolphin Mini;dolphin mini
+Chery;Celer;celer|celler
+Chery;Cielo;cielo
+Chery;QQ;chery qq|qq
+Chery;Tiggo;tiggo
+Chrysler;200;chrysler 200
+Chrysler;300C;300c
+Chrysler;Aspen;chrysler aspen
+Chrysler;Grand Caravan;grand caravan|gran caravan
+Chrysler;PT Cruiser;pt cruiser|pt chrysler
+Chrysler;Sebring;sebring
+Chrysler;Town & Country;town & country|town e country|town country|chrysler town
+Chrysler;Voyager;voyager
+Dodge;Avenger;avenger
+Dodge;Caliber;caliber
+Dodge;Challenger;challenger|challenge
+Dodge;Charger;charger
+Dodge;Dakota;dakota
+Dodge;Dart;dodge dart
+Dodge;Durango;durango
+Dodge;Journey;journey|jouney
+Dodge;Nitro;dodge nitro|nitro
+Dodge;Caravan;dodge caravan|3500 caravan
+Effa;Towner;effa towner
+Hafei;Towner;hafei towner|haffei towner|towner
+Iveco;Daily;daily
+JAC;J2;jac j2|j2
+JAC;J3;jac j3|j3
+Jaguar;E-Pace;e-pace
+Jaguar;F-Pace;f-pace
+Jaguar;F-Type;f-type
+Jaguar;I-Pace;i-pace
+Jaguar;XE;jaguar xe|xe
+Jaguar;XF;jaguar xf|xf
+Jaguar;XJ;jaguar xj
+Jaguar;XK;jaguar xk
+Kia;Cadenza;cadenza
+Kia;Cerato;cerato
+Kia;K2500;k2500
+Kia;Optima;optima
+Kia;Picanto;picanto
+Kia;Sorento;sorento
+Kia;Soul;kia soul|soul
+Kia;Sportage;sportage|esportage
+Land Rover;Defender;defender
+Land Rover;Discovery;discovery|discovey|discovery5
+Land Rover;Discovery Sport;discovery sport
+Land Rover;Freelander;freelander|freelander2
+Land Rover;Range Rover;range rover|range rover vogue
+Land Rover;Range Rover Evoque;range rover evoque|evoque
+Land Rover;Range Rover Sport;range rover sport|ranger rover sport
+Land Rover;Range Rover Velar;range rover velar
+Lifan;320;lifan 320
+Lifan;620;lifan 620
+Mazda;6;mazda 6
+Mercedes-Benz;Classe A;classe a|a160|a190
+Mercedes-Benz;Classe C;classe c|c180|c200|c250|c280|c300
+Mercedes-Benz;Classe E;classe e
+Mini;Cooper;mini cooper
+Opel;Mokka;mokka
+Porsche;Cayenne;cayenne
+Puma;Puma;puma
+Seat;Córdoba;cordoba
+Seat;Ibiza;ibiza
+Subaru;Forester;forester
+Subaru;Impreza;impreza
+Suzuki;Baleno;baleno
+Volvo;XC60;xc60

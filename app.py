@@ -110,7 +110,7 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper):
         item = self.itens[self.atual]
         avisos, corrigidas, sem_base = self._conferir(item)
         if item.get("ignorado") == self._chave(item):
-            texto, avisos = "Avisos da FIPE ignorados nesta foto.", []
+            texto, avisos = "Avisos ignorados nesta foto.", []
         elif avisos:
             texto = "⚠ Confira:\n" + "\n".join(avisos[:3])
             if len(avisos) > 3:
@@ -589,8 +589,8 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper):
             messagebox.showwarning("Falta a lista", "Não há compatibilidades nesta foto.")
             return
         if self._pendencias(item) and not messagebox.askyesno(
-                "Há aviso da FIPE",
-                "Esta lista não bate com a FIPE (veja embaixo da imagem).\n"
+                "Há avisos nesta foto",
+                "Há avisos sobre esta lista (veja embaixo da imagem).\n"
                 "Salvar mesmo assim?"):
             return
         self._aprendidos = []
@@ -616,7 +616,7 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper):
                 falhas.append(f"{nome}: sem compatibilidades")
                 continue
             if self._pendencias(item):
-                falhas.append(f"{nome}: aviso da FIPE (Corrigir ou Ignorar)")
+                falhas.append(f"{nome}: há aviso (Corrigir ou Ignorar)")
                 continue
             try:
                 self._salvar(item)
