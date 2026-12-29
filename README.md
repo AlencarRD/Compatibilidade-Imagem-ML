@@ -1,0 +1,34 @@
+# Compatibilidade nas fotos (Mercado Livre)
+
+Lê o título do anúncio e escreve as compatibilidades na foto da peça.
+
+## Como usar
+
+1. Dê dois cliques em `abrir.bat`.
+2. Clique em **Adicionar fotos** (uma ou várias).
+3. Cole o título. A lista e a imagem aparecem na hora.
+4. Corrija a lista se precisar e clique em **Salvar esta foto** ou **Salvar todas**.
+
+As imagens prontas vão para a pasta `prontas`, ao lado da foto original.
+A original não é alterada.
+
+**Várias de uma vez:** se o nome do arquivo já for o título (use `17-21` no lugar
+de `17/21`, porque o Windows não aceita barra), a lista sai sozinha. Ou use
+**Colar vários títulos**.
+
+Use a imagem pronta como segunda foto do anúncio, deixando a capa limpa.
+
+## Veículo não reconhecido
+
+Abra `veiculos.csv` no Bloco de Notas e acrescente uma linha:
+`Marca;Modelo;como aparece no título`
+
+## O que cada arquivo faz
+
+| Arquivo | Função |
+|---|---|
+| `app.py` | a janela do programa |
+| `titulo.py` | lê o título |
+| `imagem.py` | desenha a imagem (cores, faixas e letra) |
+| `veiculos.csv` | lista de veículos |
+| `test_titulo.py` | testes da leitura de títulos |

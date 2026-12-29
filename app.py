@@ -1,0 +1,251 @@
+"""Janela do programa. Abra com o arquivo abrir.bat."""
+import os
+from pathlib import Path
+from tkinter import filedialog, messagebox
+
+import customtkinter as ctk
+
+import imagem
+import titulo
+
+TIPOS = [("Fotos", "*.jpg *.jpeg *.png *.webp *.bmp"), ("Todos", "*.*")]
+TAMANHO_PREVIA = 560
+
+
+class App(ctk.CTk):
+    def __init__(self):
+        super().__init__()
+        self.title("Compatibilidade nas fotos - Mercado Livre")
+        self.geometry("1240x720")
+        self.minsize(1100, 680)
+
+        self.itens = []  # {"caminho", "titulo", "linhas", "botao"}
+        self.atual = None
+        self._espera = None
+        self._previa = None
+        self._ultima_pasta = None
+
+        self.grid_columnconfigure(1, weight=1)
+        self.grid_rowconfigure(0, weight=1)
+        self._criar_lista()
+        self._criar_previa()
+        self._criar_edicao()
+
+    def _criar_lista(self):
+        quadro = ctk.CTkFrame(self)
+        quadro.grid(row=0, column=0, sticky="ns", padx=10, pady=10)
+        ctk.CTkButton(quadro, text="Adicionar fotos",
+                      command=self.adicionar).pack(padx=10, pady=(10, 5))
+        ctk.CTkButton(quadro, text="Colar vários títulos",
+                      command=self.colar_titulos).pack(padx=10, pady=5)
+        ctk.CTkButton(quadro, text="Limpar lista", fg_color="gray40",
+                      command=self.limpar).pack(padx=10, pady=5)
+        self.lista = ctk.CTkScrollableFrame(quadro, width=200)
+        self.lista.pack(fill="both", expand=True, padx=5, pady=10)
+
+    def _criar_previa(self):
+        self.rotulo_previa = ctk.CTkLabel(
+            self, text="Clique em \"Adicionar fotos\" para começar.")
+        self.rotulo_previa.grid(row=0, column=1, sticky="nsew")
+
+    def _criar_edicao(self):
+        quadro = ctk.CTkFrame(self, width=340)
+        quadro.grid(row=0, column=2, sticky="ns", padx=10, pady=10)
+
+        ctk.CTkLabel(quadro, text="Título do anúncio").pack(
+            anchor="w", padx=10, pady=(10, 2))
+        self.caixa_titulo = ctk.CTkTextbox(quadro, width=320, height=80, wrap="word")
+        self.caixa_titulo.pack(padx=10)
+        self.caixa_titulo.bind("<KeyRelease>", lambda e: self._agendar(self._leu_titulo))
+
+        ctk.CTkLabel(quadro, text="Compatibilidades (pode corrigir, uma por linha)").pack(
+            anchor="w", padx=10, pady=(15, 2))
+        self.caixa_linhas = ctk.CTkTextbox(quadro, width=320, height=200, wrap="word")
+        self.caixa_linhas.pack(padx=10)
+        self.caixa_linhas.bind("<KeyRelease>", lambda e: self._agendar(self._editou_linhas))
+
+        self.aviso = ctk.CTkLabel(quadro, text="", wraplength=310, justify="left")
+        self.aviso.pack(anchor="w", padx=10, pady=10)
+
+        ctk.CTkButton(quadro, text="Salvar esta foto", command=self.salvar_atual).pack(
+            fill="x", padx=10, pady=5)
+        ctk.CTkButton(quadro, text="Salvar todas", command=self.salvar_todas).pack(
+            fill="x", padx=10, pady=5)
+        ctk.CTkButton(quadro, text="Abrir pasta das prontas", fg_color="gray40",
+                      command=self.abrir_pasta).pack(fill="x", padx=10, pady=5)
+
+    # ---------- lista de fotos ----------
+    def adicionar(self):
+        caminhos = filedialog.askopenfilenames(title="Escolha as fotos", filetypes=TIPOS)
+        for caminho in caminhos:
+            nome = Path(caminho).stem
+            linhas = titulo.extrair(nome)
+            item = {"caminho": caminho, "titulo": nome if linhas else "",
+                    "linhas": linhas}
+            posicao = len(self.itens)
+            item["botao"] = ctk.CTkButton(
+                self.lista, text=Path(caminho).name[:28], anchor="w",
+                fg_color="transparent", text_color=("black", "white"),
+                command=lambda p=posicao: self.selecionar(p))
+            item["botao"].pack(fill="x", pady=1)
+            self.itens.append(item)
+        if caminhos:
+            self.selecionar(len(self.itens) - len(caminhos))
+
+    def limpar(self):
+        for item in self.itens:
+            item["botao"].destroy()
+        self.itens, self.atual, self._previa = [], None, None
+        self.caixa_titulo.delete("1.0", "end")
+        self.caixa_linhas.delete("1.0", "end")
+        self.aviso.configure(text="")
+        self.rotulo_previa.configure(image=None, text="Lista vazia.")
+
+    def selecionar(self, posicao):
+        self._aplicar_pendente()
+        self.atual = posicao
+        for i, item in enumerate(self.itens):
+            item["botao"].configure(
+                fg_color=("gray75", "gray30") if i == posicao else "transparent")
+        item = self.itens[posicao]
+        self._preencher(self.caixa_titulo, item["titulo"])
+        self._preencher(self.caixa_linhas, "\n".join(item["linhas"]))
+        self._mostrar()
+
+    def colar_titulos(self):
+        if not self.itens:
+            messagebox.showinfo("Títulos", "Adicione as fotos primeiro.")
+            return
+        janela = ctk.CTkToplevel(self)
+        janela.title("Colar vários títulos")
+        janela.geometry("620x420")
+        janela.after(100, janela.grab_set)
+        ctk.CTkLabel(janela, text="Um título por linha, na mesma ordem das fotos da lista."
+                     ).pack(padx=10, pady=10)
+        caixa = ctk.CTkTextbox(janela, wrap="none")
+        caixa.pack(fill="both", expand=True, padx=10)
+
+        def aplicar():
+            titulos = [t.strip() for t in caixa.get("1.0", "end").splitlines() if t.strip()]
+            if len(titulos) != len(self.itens):
+                messagebox.showwarning(
+                    "Quantidade diferente",
+                    f"São {len(self.itens)} fotos e {len(titulos)} títulos.", parent=janela)
+                return
+            for item, texto in zip(self.itens, titulos):
+                item["titulo"], item["linhas"] = texto, titulo.extrair(texto)
+            janela.destroy()
+            self.atual = None
+            self.selecionar(0)
+
+        ctk.CTkButton(janela, text="Aplicar", command=aplicar).pack(pady=10)
+
+    # ---------- edição ----------
+    def _preencher(self, caixa, texto):
+        caixa.delete("1.0", "end")
+        caixa.insert("1.0", texto)
+
+    def _agendar(self, funcao):
+        # Espera você parar de digitar antes de redesenhar.
+        if self._espera:
+            self.after_cancel(self._espera[0])
+        self._espera = (self.after(350, self._aplicar_pendente), funcao)
+
+    def _aplicar_pendente(self):
+        if self._espera:
+            identificador, funcao = self._espera
+            self._espera = None
+            self.after_cancel(identificador)
+            funcao()
+
+    def _leu_titulo(self):
+        if self.atual is None:
+            return
+        item = self.itens[self.atual]
+        texto = " ".join(self.caixa_titulo.get("1.0", "end").split())
+        if texto == item["titulo"]:
+            return
+        item["titulo"], item["linhas"] = texto, titulo.extrair(texto)
+        self._preencher(self.caixa_linhas, "\n".join(item["linhas"]))
+        self._mostrar()
+
+    def _editou_linhas(self):
+        if self.atual is None:
+            return
+        texto = self.caixa_linhas.get("1.0", "end")
+        self.itens[self.atual]["linhas"] = [
+            linha.strip() for linha in texto.splitlines() if linha.strip()]
+        self._mostrar()
+
+    def _montar(self, item):
+        return imagem.montar(imagem.abrir_foto(item["caminho"]), item["linhas"])
+
+    def _mostrar(self):
+        item = self.itens[self.atual]
+        try:
+            pronta = self._montar(item)
+        except (OSError, ValueError) as erro:
+            self.aviso.configure(text=f"Não consegui montar: {erro}")
+            return
+        self._previa = ctk.CTkImage(pronta, size=(TAMANHO_PREVIA, TAMANHO_PREVIA))
+        self.rotulo_previa.configure(image=self._previa, text="")
+        if not item["titulo"] and not item["linhas"]:
+            aviso = "Digite ou cole o título do anúncio."
+        elif not item["linhas"]:
+            aviso = ("Não reconheci nenhum veículo. Escreva as linhas à mão ou "
+                     "acrescente o veículo no arquivo veiculos.csv.")
+        elif any(not any(c.isdigit() for c in linha[-4:]) and "diante" not in linha
+                 for linha in item["linhas"]):
+            aviso = "Atenção: há veículo sem ano. Confira."
+        else:
+            aviso = "Confira a lista antes de salvar."
+        self.aviso.configure(text=aviso)
+
+    # ---------- salvar ----------
+    def _salvar(self, item):
+        destino = imagem.salvar(self._montar(item), item["caminho"])
+        self._ultima_pasta = destino.parent
+        return destino
+
+    def salvar_atual(self):
+        self._aplicar_pendente()
+        if self.atual is None:
+            return
+        item = self.itens[self.atual]
+        if not item["linhas"]:
+            messagebox.showwarning("Falta a lista", "Não há compatibilidades nesta foto.")
+            return
+        try:
+            destino = self._salvar(item)
+        except (OSError, ValueError) as erro:
+            messagebox.showerror("Erro ao salvar", str(erro))
+            return
+        self.aviso.configure(text=f"Salva: {destino.name}")
+
+    def salvar_todas(self):
+        self._aplicar_pendente()
+        salvas, falhas = 0, []
+        for item in self.itens:
+            nome = Path(item["caminho"]).name
+            if not item["linhas"]:
+                falhas.append(f"{nome}: sem compatibilidades")
+                continue
+            try:
+                self._salvar(item)
+                salvas += 1
+            except (OSError, ValueError) as erro:
+                falhas.append(f"{nome}: {erro}")
+        texto = f"{salvas} foto(s) salva(s)."
+        if falhas:
+            texto += "\n\nNão salvas:\n" + "\n".join(falhas[:15])
+        messagebox.showinfo("Pronto", texto)
+
+    def abrir_pasta(self):
+        if self._ultima_pasta:
+            os.startfile(self._ultima_pasta)
+        else:
+            messagebox.showinfo("Pasta", "Salve uma foto primeiro.")
+
+
+if __name__ == "__main__":
+    App().mainloop()
