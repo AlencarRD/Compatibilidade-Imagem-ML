@@ -51,20 +51,34 @@ def _palavras(texto):
 
 @lru_cache(maxsize=1)
 def carregar_base():
-    """Devolve {marca: [(versão, ano, combustível)]} só das marcas completas."""
+    """Devolve {marca: [(versão, ano, combustível)]} só do que foi baixado por inteiro.
+
+    Uma linha "Ram|Rampage" no arquivo libera só esse modelo; a marca fica
+    marcada como parcial em base.parciais.
+    """
+    base = Base()
     if not ARQUIVO_CARROS.exists() or not ARQUIVO_COMPLETAS.exists():
-        return {}
-    completas = {titulo.normalizar(m.strip())
-                 for m in ARQUIVO_COMPLETAS.read_text(encoding="utf-8").splitlines()}
-    base = {}
+        return base
+    completas, modelos = set(), {}
+    for item in ARQUIVO_COMPLETAS.read_text(encoding="utf-8").splitlines():
+        marca, _, modelo = item.strip().partition("|")
+        if modelo:
+            modelos.setdefault(titulo.normalizar(marca), []).append(f" {_palavras(modelo)} ")
+        else:
+            completas.add(titulo.normalizar(marca))
+    base.parciais = set(modelos) - completas
     with ARQUIVO_CARROS.open(encoding="utf-8-sig", newline="") as arquivo:
         for linha in csv.DictReader(arquivo, delimiter=";"):
             marca = titulo.normalizar(linha["marca"])
-            if marca in completas:
+            versao = f" {_palavras(linha['versao'])} "
+            if marca in completas or versao.startswith(tuple(modelos.get(marca, []))):
                 base.setdefault(marca, []).append(
-                    (f" {_palavras(linha['versao'])} ", int(linha["ano"]),
-                     titulo.normalizar(linha["combustivel"])))
+                    (versao, int(linha["ano"]), titulo.normalizar(linha["combustivel"])))
     return base
+
+
+class Base(dict):
+    parciais = frozenset()
 
 
 def _versoes(carros, modelo):
@@ -266,6 +280,11 @@ def conferir(linhas, base=None):
         mudou = False
         for modelo in modelos:
             versoes = _versoes(carros, modelo)
+            if not versoes and titulo.normalizar(marca) in getattr(base, "parciais", ()):
+                if f"{marca} {modelo}" not in sem_base:
+                    sem_base.append(f"{marca} {modelo}")
+                grupos.setdefault(" / ".join(periodos), []).append(modelo)
+                continue
             if not versoes:
                 avisos.append(f"{marca} {modelo}: modelo não encontrado na FIPE.")
                 grupos.setdefault(" / ".join(periodos), []).append(modelo)

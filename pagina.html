@@ -160,7 +160,7 @@ async function mostrar(clique) {
   $("alerta").className = erro ? "erro" : "";
   $("alerta").textContent = ignorado ? "Avisos da FIPE ignorados nesta foto."
     : erro ? "⚠ Confira:\n" + dados.avisos.join("\n")
-    : dados.sem_base.length ? "Não conferido (marca fora da base): " + dados.sem_base.join(", ")
+    : dados.sem_base.length ? "Não conferido (ainda fora da base): " + dados.sem_base.join(", ")
     : f.linhas.length ? "✓ Confere com a FIPE." : "";
   $("corrigir").hidden = $("ignorar").hidden = !erro;
   $("corrigir").disabled = f.corrigidas.join("\n") === f.linhas.join("\n");

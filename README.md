@@ -64,7 +64,7 @@ linhas da imagem, o título e a lista colada. **Corrigir** ajusta as linhas da
 imagem (o título você corrige à mão); **Ignorar** mantém como está. Ele não sabe
 se a peça serve no carro.
 
-`baixar_fipe.py` baixa os carros (limite diário do serviço: rode de novo no dia
+A ordem das marcas está na lista `FILA` de `baixar_fipe.py`. Ele baixa os carros (limite diário do serviço: rode de novo no dia
 seguinte para continuar). Só as marcas em `carros_fipe_completas.txt` são
 conferidas.
 

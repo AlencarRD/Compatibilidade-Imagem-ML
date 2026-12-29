@@ -116,7 +116,7 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper):
             if len(avisos) > 3:
                 texto += f"\n... e mais {len(avisos) - 3}."
         elif sem_base:
-            texto = f"Não conferido (marca fora da base): {', '.join(sem_base)}"
+            texto = f"Não conferido (ainda fora da base): {', '.join(sem_base)}"
         else:
             texto = "✓ Confere com a FIPE." if item["linhas"] else ""
         self.texto_alerta.configure(
