@@ -33,7 +33,8 @@ class TestPagina(unittest.TestCase):
         (self.pasta / "senha.txt").write_text(SENHA_DE_TESTE, encoding="utf-8")
         for nome, valor in (("ARQUIVO_SENHA", self.pasta / "senha.txt"),
                             ("ENVIADAS", self.pasta / "enviadas"),
-                            ("PRONTAS", self.pasta / "prontas")):
+                            ("PRONTAS", self.pasta / "prontas"),
+                            ("ACESSOS", self.pasta / "acessos.log")):
             remendo = patch.object(servidor, nome, valor)
             remendo.start()
             self.addCleanup(remendo.stop)

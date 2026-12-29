@@ -35,6 +35,7 @@ ARQUIVO_SENHA = PASTA / "senha.txt"
 PAGINA = PASTA / "pagina.html"
 ENVIADAS = PASTA / "web_enviadas"  # fotos recebidas, apagadas depois de um dia
 PRONTAS = PASTA / "web_prontas"  # imagens prontas, guardadas 1 dia útil
+ACESSOS = PASTA / "acessos.log"  # para descobrir por que um computador não entra
 MAXIMO = 30 * 1024 * 1024
 FORMATOS = {"JPEG": ".jpg", "PNG": ".png", "WEBP": ".webp", "BMP": ".bmp"}
 SEM_FUNDO = "Branco"
@@ -163,7 +164,14 @@ class Atendente(BaseHTTPRequestHandler):
     timeout = 60
 
     def log_message(self, formato, *args):
-        pass  # sem janela (pythonw) não há onde escrever
+        # Sem janela (pythonw) não há onde escrever: vai para um arquivo.
+        # Anota hora, computador, pedido e resposta. Nunca a senha.
+        try:
+            with ACESSOS.open("a", encoding="utf-8") as arquivo:
+                arquivo.write(f"{datetime.now():%d/%m %H:%M:%S} {self.client_address[0]} "
+                              f"{formato % args}\n")
+        except OSError:
+            pass
 
     def _responder(self, codigo, corpo, tipo="application/json; charset=utf-8", extras=()):
         if not isinstance(corpo, bytes):
