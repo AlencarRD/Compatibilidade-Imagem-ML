@@ -1,5 +1,6 @@
 """Janela do programa. Abra com o arquivo abrir.bat."""
 import os
+import subprocess
 import threading
 from pathlib import Path
 from tkinter import filedialog, messagebox
@@ -7,6 +8,7 @@ from tkinter import filedialog, messagebox
 import customtkinter as ctk
 from tkinterdnd2 import DND_FILES, TkinterDnD
 
+import banco
 import imagem
 import lista
 import recorte
@@ -39,6 +41,7 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper):
         self.mostrar_motor = ctk.BooleanVar(value=True)
         self._recortando = set()  # fotos sendo recortadas agora
         self._erros = {}  # foto -> motivo de não ter recortado
+        self._aprendidos = []  # carros acrescentados ao banco no último salvar
 
         self.grid_columnconfigure(1, weight=1)
         self.grid_rowconfigure(0, weight=1)
@@ -60,6 +63,8 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper):
                       command=self.colar_titulos).pack(padx=10, pady=5)
         ctk.CTkButton(quadro, text="Limpar lista", fg_color="gray40",
                       command=self.limpar).pack(padx=10, pady=5)
+        ctk.CTkButton(quadro, text="Banco de carros", fg_color="gray40",
+                      command=self.abrir_banco).pack(padx=10, pady=5)
         self.lista = ctk.CTkScrollableFrame(quadro, width=200)
         self.lista.pack(fill="both", expand=True, padx=5, pady=10)
 
@@ -438,7 +443,7 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper):
             aviso = "Digite ou cole o título do anúncio."
         elif not item["linhas"]:
             aviso = ("Não reconheci nenhum veículo. Escreva as linhas à mão ou "
-                     "acrescente o veículo no arquivo veiculos.csv.")
+                     "Ao salvar, o carro entra no banco sozinho.")
         elif any(not any(c.isdigit() for c in linha[-4:]) and "diante" not in linha
                  for linha in item["linhas"] if " - " in linha):
             aviso = "Atenção: há veículo sem ano. Confira."
@@ -446,10 +451,58 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper):
             aviso = "Confira a lista antes de salvar."
         self.aviso.configure(text=aviso)
 
+    # ---------- banco de carros ----------
+    def abrir_banco(self):
+        janela = ctk.CTkToplevel(self)
+        janela.title("Banco de carros")
+        janela.geometry("760x560")
+        janela.after(100, janela.grab_set)
+        ctk.CTkLabel(janela, text="marca;modelo;como aparece no título\n"
+                     "Edite aqui, ou copie para uma IA e cole a resposta no lugar de tudo."
+                     ).pack(padx=10, pady=10)
+        botoes = ctk.CTkFrame(janela, fg_color="transparent")
+        botoes.pack(side="bottom", fill="x", padx=10, pady=10)
+        caixa = ctk.CTkTextbox(janela, wrap="none", undo=True)
+        caixa.pack(fill="both", expand=True, padx=10)
+        self._preencher(caixa, titulo.ARQUIVO_VEICULOS.read_text(encoding="utf-8-sig"))
+
+        def copiar():
+            self.clipboard_clear()
+            self.clipboard_append(banco.pedido_para_ia(caixa.get("1.0", "end")))
+            messagebox.showinfo(
+                "Copiado", "Agora cole na IA (Ctrl+V). Depois copie a resposta, "
+                "selecione tudo aqui (Ctrl+A), cole e clique em Salvar.", parent=janela)
+
+        def salvar():
+            texto, erros = banco.conferir(caixa.get("1.0", "end"))
+            if erros:
+                messagebox.showerror(
+                    "Não salvei", "Estas linhas não estão no formato "
+                    "marca;modelo;apelidos:\n\n" + "\n".join(erros[:8]), parent=janela)
+                return
+            antes = len(titulo.ARQUIVO_VEICULOS.read_text(encoding="utf-8-sig").splitlines())
+            depois = len(texto.splitlines())
+            if depois < antes * 0.8 and not messagebox.askyesno(
+                    "Lista bem menor", f"A lista vai de {antes - 1} para {depois - 1} "
+                    "linhas. Salvar mesmo assim?", parent=janela):
+                return
+            banco.salvar(texto)
+            janela.destroy()
+
+        ctk.CTkButton(botoes, text="Salvar", command=salvar).pack(side="right", padx=5)
+        ctk.CTkButton(botoes, text="Copiar para a IA", command=copiar).pack(
+            side="left", padx=5)
+        ctk.CTkButton(botoes, text="Mostrar o arquivo na pasta", fg_color="gray40",
+                      command=lambda: subprocess.Popen(
+                          ["explorer", "/select,", str(titulo.ARQUIVO_VEICULOS)])
+                      ).pack(side="left", padx=5)
+
     # ---------- salvar ----------
     def _salvar(self, item):
         destino = imagem.salvar(self._montar(item), item["caminho"])
         self._ultima_pasta = destino.parent
+        # Carro que ainda não estava no banco passa a ser reconhecido no título.
+        self._aprendidos += banco.aprender(item["linhas"])
         return destino
 
     def salvar_atual(self):
@@ -460,16 +513,21 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper):
         if not item["linhas"]:
             messagebox.showwarning("Falta a lista", "Não há compatibilidades nesta foto.")
             return
+        self._aprendidos = []
         try:
             destino = self._salvar(item)
         except Exception as erro:
             messagebox.showerror("Erro ao salvar", str(erro))
             return
-        self.aviso.configure(text=f"Salva: {destino.name}")
+        texto = f"Salva: {destino.name}"
+        if self._aprendidos:
+            texto += "\nNovo no banco de carros: " + ", ".join(self._aprendidos)
+        self.aviso.configure(text=texto)
 
     def salvar_todas(self):
         self._aplicar_pendente()
         salvas, falhas = 0, []
+        self._aprendidos = []
         for numero, item in enumerate(self.itens, 1):
             self.aviso.configure(text=f"Salvando {numero} de {len(self.itens)}...")
             self.update_idletasks()
@@ -483,6 +541,8 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper):
             except Exception as erro:
                 falhas.append(f"{nome}: {erro}")
         texto = f"{salvas} foto(s) salva(s)."
+        if self._aprendidos:
+            texto += "\n\nNovo no banco de carros: " + ", ".join(self._aprendidos)
         if falhas:
             texto += "\n\nNão salvas:\n" + "\n".join(falhas[:15])
         messagebox.showinfo("Pronto", texto)

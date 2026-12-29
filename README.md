@@ -47,10 +47,14 @@ Se ainda sobrar algo, clique em cima dele na imagem. **Desfazer o último apagar
 volta atrás. Só dá para apagar o que está separado da peça. Em kit com peça
 pequena encostada na borda da foto, desmarque a opção.
 
-## Veículo não reconhecido
+## Banco de carros
 
-Abra `veiculos.csv` no Bloco de Notas e acrescente uma linha:
-`Marca;Modelo;como aparece no título`
+Se o programa não reconhecer um carro, escreva a linha na caixa de
+compatibilidades no formato `Marca - Modelo 2020 a 2024` e salve a imagem: ele
+entra no banco sozinho e passa a ser reconhecido nos próximos títulos.
+
+O botão **Banco de carros** permite editar a lista, ou **Copiar para a IA**, colar
+a resposta de volta e salvar. A versão anterior fica em `veiculos_anterior.csv`.
 
 ## O que cada arquivo faz
 
@@ -60,6 +64,7 @@ Abra `veiculos.csv` no Bloco de Notas e acrescente uma linha:
 | `titulo.py` | lê o título |
 | `imagem.py` | desenha a imagem (cores, faixas e letra) |
 | `recorte.py` | tira o fundo da peça |
+| `banco.py` | aprende carros novos e confere o banco |
 | `lista.py` | resume a lista completa colada |\n| `sobras.py` | apaga o que sobrou do recorte |
 | `veiculos.csv` | lista de veículos |
 | `test_titulo.py` | testes da leitura de títulos |

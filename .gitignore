@@ -2,6 +2,7 @@ __pycache__/
 prontas/
 .env
 fundo_escolhido.txt
+veiculos_anterior.csv
 .python/
 .venv/
 modelos/
