@@ -66,6 +66,16 @@ está. Ele não sabe se a peça serve no carro, e não confere 4x4 nem versão.
 seguinte para continuar). Só as marcas em `carros_fipe_completas.txt` são
 conferidas.
 
+## Página para outros computadores (mesma rede)
+
+1. `definir_senha.bat`: escolha a senha.
+2. `abrir_pagina.bat`: liga (ou reinicia) e mostra o endereço. Se o Windows
+   perguntar, permita o acesso em redes privadas.
+3. `iniciar_com_windows.bat`: liga sozinha ao entrar no Windows.
+
+Sem `senha.txt`, a página só abre neste computador. As imagens prontas ficam em
+`web_prontas` por 1 dia útil.
+
 ## O que cada arquivo faz
 
 | Arquivo | Função |

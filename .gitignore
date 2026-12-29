@@ -7,3 +7,8 @@ veiculos_anterior.csv
 .venv/
 modelos/
 .cache/
+senha.txt
+endereco.txt
+servidor.log
+web_enviadas/
+web_prontas/

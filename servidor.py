@@ -1,0 +1,289 @@
+"""Página para os outros computadores da rede. O processamento é feito aqui.
+
+Sem o arquivo senha.txt a página só abre neste computador. Com ele, abre para a
+rede interna e pede a senha. Abra com o arquivo abrir_pagina.bat.
+"""
+import base64
+import hmac
+import io
+import ipaddress
+import json
+import logging
+import re
+import socket
+import threading
+import time
+import uuid
+from datetime import date, datetime, timedelta
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import quote, unquote
+
+from PIL import Image
+
+import banco
+import conferir
+import imagem
+import lista
+import recorte
+import sobras
+import titulo
+
+PASTA = Path(__file__).parent
+PORTA = 8750
+ARQUIVO_SENHA = PASTA / "senha.txt"
+PAGINA = PASTA / "pagina.html"
+ENVIADAS = PASTA / "web_enviadas"  # fotos recebidas, apagadas depois de um dia
+PRONTAS = PASTA / "web_prontas"  # imagens prontas, guardadas 1 dia útil
+MAXIMO = 30 * 1024 * 1024
+FORMATOS = {"JPEG": ".jpg", "PNG": ".png", "WEBP": ".webp", "BMP": ".bmp"}
+SEM_FUNDO = "Branco"
+
+_trabalho = threading.Lock()  # uma imagem por vez
+
+
+class Recusado(Exception):
+    """Pedido que não dá para atender; a mensagem aparece na página."""
+
+
+def senha():
+    if ARQUIVO_SENHA.exists():
+        return ARQUIVO_SENHA.read_text(encoding="utf-8-sig").strip()
+    return ""
+
+
+def vale_ate(feita_em):
+    """Último dia em que a imagem fica guardada: o próximo dia útil."""
+    dia = feita_em + timedelta(days=1)
+    while dia.weekday() >= 5:  # sábado e domingo
+        dia += timedelta(days=1)
+    return dia
+
+
+def limpar_vencidas(hoje=None):
+    """Apaga só o que a página criou: imagens vencidas e fotos enviadas antigas."""
+    hoje = hoje or date.today()
+    for arquivo in PRONTAS.glob("*.jpg"):
+        try:
+            feita_em = datetime.strptime(arquivo.name[:10], "%Y-%m-%d").date()
+        except ValueError:
+            continue  # não foi a página que criou
+        if hoje > vale_ate(feita_em):
+            arquivo.unlink(missing_ok=True)
+    for arquivo in ENVIADAS.glob("*"):
+        if time.time() - arquivo.stat().st_mtime > 24 * 3600:
+            arquivo.unlink(missing_ok=True)
+
+
+def _foto(identificador):
+    if re.fullmatch(r"[0-9a-f]{32}", str(identificador)):
+        for arquivo in ENVIADAS.glob(f"{identificador}.*"):
+            return str(arquivo)
+    raise Recusado("A foto não está mais no servidor. Envie de novo.")
+
+
+def receber(dados):
+    try:
+        with Image.open(io.BytesIO(dados)) as foto:
+            extensao = FORMATOS[foto.format]
+            foto.verify()
+    except Exception as erro:
+        raise Recusado("Esse arquivo não é uma foto (use JPG, PNG, WEBP ou BMP).") from erro
+    ENVIADAS.mkdir(exist_ok=True)
+    identificador = uuid.uuid4().hex
+    (ENVIADAS / (identificador + extensao)).write_bytes(dados)
+    return {"id": identificador}
+
+
+def ler(pedido):
+    texto_lista = str(pedido.get("lista", "")).strip()
+    if texto_lista:
+        linhas, ignoradas = lista.resumir(texto_lista, bool(pedido.get("motor", True)))
+    else:
+        linhas, ignoradas = titulo.extrair(str(pedido.get("titulo", ""))), []
+    return {"linhas": linhas, "ignoradas": ignoradas}
+
+
+def _linhas(pedido):
+    return [str(l).strip() for l in pedido.get("linhas", []) if str(l).strip()][:30]
+
+
+def montar(pedido):
+    """Devolve (imagem pronta, cliques que valem)."""
+    caminho = _foto(pedido.get("id"))
+    fundo = imagem.listar_fundos().get(pedido.get("fundo"))
+    cliques = [(int(x), int(y)) for x, y in pedido.get("cliques", [])]
+    if not pedido.get("tirar", True):
+        return imagem.montar(imagem.abrir_foto(caminho), _linhas(pedido), fundo), cliques
+    peca = sobras.limpar(recorte.recortar(caminho), bool(pedido.get("limpar", True)), cliques)
+    clique = pedido.get("clique")  # posição na imagem pronta, de 0 a 1
+    if clique:
+        ponto = imagem.ponto_na_foto(peca, fundo, float(clique[0]) * imagem.TAMANHO,
+                                     float(clique[1]) * imagem.TAMANHO)
+        nova = sobras.apagar_pedaco(peca, *ponto) if ponto else None
+        if nova is not None:
+            peca, cliques = nova, [*cliques, ponto]
+    return imagem.montar(peca, _linhas(pedido), fundo), cliques
+
+
+def _jpeg(pronta, qualidade):
+    saida = io.BytesIO()
+    pronta.convert("RGB").save(saida, "JPEG", quality=qualidade)
+    return saida.getvalue()
+
+
+def previa(pedido):
+    with _trabalho:
+        pronta, cliques = montar(pedido)
+    avisos, corrigidas, sem_base = conferir.conferir(_linhas(pedido))
+    return {"imagem": base64.b64encode(_jpeg(pronta, 85)).decode(), "cliques": cliques,
+            "avisos": avisos, "corrigidas": corrigidas, "sem_base": sem_base}
+
+
+def salvar(pedido):
+    linhas = _linhas(pedido)
+    if not linhas:
+        raise Recusado("Não há compatibilidades nesta foto.")
+    nome = re.sub(r"[^\w -]", "", str(pedido.get("nome", ""))).strip()[:60] or "foto"
+    with _trabalho:
+        pronta, _ = montar(pedido)
+        PRONTAS.mkdir(exist_ok=True)
+        arquivo = PRONTAS / f"{date.today()}_{nome}_{uuid.uuid4().hex[:6]}.jpg"
+        arquivo.write_bytes(_jpeg(pronta, 95))
+        novos = banco.aprender(linhas)
+    return {"arquivo": arquivo.name, "novos": novos}
+
+
+def prontas():
+    nomes = sorted((a.name for a in PRONTAS.glob("*.jpg")), reverse=True)
+    return {"arquivos": nomes}
+
+
+class Atendente(BaseHTTPRequestHandler):
+    timeout = 60
+
+    def log_message(self, formato, *args):
+        pass  # sem janela (pythonw) não há onde escrever
+
+    def _responder(self, codigo, corpo, tipo="application/json; charset=utf-8", extras=()):
+        if not isinstance(corpo, bytes):
+            corpo = json.dumps(corpo, ensure_ascii=False).encode()
+        self.send_response(codigo)
+        self.send_header("Content-Type", tipo)
+        self.send_header("Content-Length", str(len(corpo)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        for chave, valor in extras:
+            self.send_header(chave, valor)
+        self.end_headers()
+        self.wfile.write(corpo)
+
+    def _liberado(self):
+        endereco = ipaddress.ip_address(self.client_address[0])
+        if not (endereco.is_private or endereco.is_loopback):
+            self._responder(403, {"erro": "Somente a rede interna."})
+            return False
+        certa = senha()
+        if not certa:
+            if endereco.is_loopback:
+                return True
+            self._responder(403, {"erro": "Sem senha definida."})
+            return False
+        try:
+            tipo, valor = self.headers.get("Authorization", "").split(" ", 1)
+            digitada = base64.b64decode(valor).decode("utf-8").split(":", 1)[1]
+        except (ValueError, IndexError):
+            tipo, digitada = "", ""
+        if tipo == "Basic" and hmac.compare_digest(digitada.encode(), certa.encode()):
+            return True
+        if tipo:
+            time.sleep(1)  # atrasa quem fica tentando adivinhar
+        self._responder(401, {"erro": "Senha necessária."},
+                        extras=[("WWW-Authenticate", 'Basic realm="Fotos", charset="UTF-8"')])
+        return False
+
+    def do_GET(self):
+        if not self._liberado():
+            return
+        if self.path == "/":
+            self._responder(200, PAGINA.read_bytes(), "text/html; charset=utf-8")
+        elif self.path == "/api/inicio":
+            self._responder(200, {"fundos": [*imagem.listar_fundos(), SEM_FUNDO],
+                                  **prontas()})
+        elif self.path.startswith("/pronta/"):
+            nome = unquote(self.path[len("/pronta/"):])
+            arquivo = next((a for a in PRONTAS.glob("*.jpg") if a.name == nome), None)
+            if arquivo is None:
+                self._responder(404, {"erro": "Imagem não encontrada."})
+            else:
+                self._responder(200, arquivo.read_bytes(), "image/jpeg", [(
+                    "Content-Disposition",
+                    f"attachment; filename*=UTF-8''{quote(arquivo.name[11:])}")])
+        else:
+            self._responder(404, {"erro": "Não existe."})
+
+    def do_POST(self):
+        if not self._liberado():
+            return
+        try:
+            # Só a própria página manda este cabeçalho; outros sites não conseguem.
+            if self.headers.get("X-Pagina") != "1":
+                raise Recusado("Pedido recusado.")
+            tamanho = int(self.headers.get("Content-Length", 0))
+            if not 0 < tamanho <= MAXIMO:
+                raise Recusado("Arquivo vazio ou grande demais (máximo 30 MB).")
+            corpo = self.rfile.read(tamanho)
+            if self.path == "/api/foto":
+                resposta = receber(corpo)
+            else:
+                acao = {"/api/ler": ler, "/api/previa": previa,
+                        "/api/salvar": salvar}.get(self.path)
+                if acao is None:
+                    raise Recusado("Não existe.")
+                resposta = acao(json.loads(corpo))
+            self._responder(200, resposta)
+        except Recusado as erro:
+            self._responder(400, {"erro": str(erro)})
+        except Exception as erro:  # qualquer falha vira aviso na página
+            logging.exception("Falha em %s", self.path)
+            self._responder(500, {"erro": f"Não consegui: {erro}"})
+
+
+class Servidor(ThreadingHTTPServer):
+    allow_reuse_address = False  # no Windows, impede abrir dois ao mesmo tempo
+    daemon_threads = True
+
+
+def enderecos():
+    nome = socket.gethostname()
+    return [f"http://{nome}:{PORTA}"] + [
+        f"http://{ip}:{PORTA}" for ip in socket.gethostbyname_ex(nome)[2]
+        if not ip.startswith("127.")]
+
+
+def main():
+    logging.basicConfig(filename=PASTA / "servidor.log", level=logging.WARNING,
+                        format="%(asctime)s %(message)s")
+    try:
+        servidor = Servidor(("0.0.0.0" if senha() else "127.0.0.1", PORTA), Atendente)
+    except OSError:
+        return  # já está aberto
+
+    def faxina():
+        while True:
+            try:
+                limpar_vencidas()
+            except OSError:
+                logging.exception("Falha na limpeza")
+            time.sleep(3600)
+
+    threading.Thread(target=faxina, daemon=True).start()
+    threading.Thread(target=recorte.preparar, daemon=True).start()
+    linhas = enderecos() if senha() else [f"http://localhost:{PORTA} (só neste computador)"]
+    (PASTA / "endereco.txt").write_text(
+        "Endereço da página:\n" + "\n".join(linhas) + "\n", encoding="utf-8")
+    servidor.serve_forever()
+
+
+if __name__ == "__main__":
+    main()

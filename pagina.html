@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Compatibilidade nas fotos</title>
+<style>
+  body { margin: 0; font: 15px system-ui, sans-serif; background: #1e1f22; color: #eee; }
+  main { display: grid; grid-template-columns: 230px minmax(0, 1fr) 340px; gap: 12px; padding: 12px; }
+  @media (max-width: 1000px) { main { grid-template-columns: 1fr; } }
+  section { background: #2b2d31; border-radius: 10px; padding: 10px; }
+  button, select, textarea, input { font: inherit; }
+  button { background: #1f6aa5; color: #fff; border: 0; border-radius: 6px; padding: 8px 12px; cursor: pointer; }
+  button.cinza { background: #555; }
+  button:disabled { opacity: .5; cursor: default; }
+  textarea, select { width: 100%; box-sizing: border-box; background: #1e1f22; color: #eee; border: 1px solid #555; border-radius: 6px; padding: 6px; }
+  label { display: block; margin: 8px 0 3px; }
+  .cheio { width: 100%; margin-top: 6px; }
+  #fotos div { display: flex; gap: 4px; margin-top: 4px; }
+  #fotos button { background: transparent; text-align: left; overflow: hidden; white-space: nowrap; }
+  #fotos button.nome { flex: 1; }
+  #fotos button.atual { background: #555; }
+  #previa { display: block; width: 100%; max-width: 620px; margin: 0 auto; }
+  #vazio { text-align: center; padding: 120px 10px; }
+  #alerta { max-width: 620px; margin: 10px auto; white-space: pre-line; text-align: center; }
+  #alerta.erro { color: #ff8a80; }
+  #prontas a { display: block; color: #8ab4f8; margin-top: 4px; word-break: break-all; }
+  #aviso { white-space: pre-line; min-height: 1.4em; }
+</style>
+</head>
+<body>
+<main>
+  <section>
+    <button class="cheio" id="adicionar">Adicionar fotos</button>
+    <input type="file" id="arquivos" accept=".jpg,.jpeg,.png,.webp,.bmp" multiple hidden>
+    <button class="cheio cinza" id="varios">Colar vários títulos</button>
+    <button class="cheio cinza" id="limparLista">Limpar lista</button>
+    <div id="fotos"></div>
+    <label>Prontas (ficam 1 dia útil)</label>
+    <div id="prontas"></div>
+  </section>
+
+  <section>
+    <div id="vazio">Arraste as fotos para cá ou clique em "Adicionar fotos".</div>
+    <img id="previa" alt="Prévia" hidden>
+    <div id="alerta"></div>
+    <div style="text-align:center">
+      <button id="corrigir" hidden>Corrigir</button>
+      <button id="ignorar" class="cinza" hidden>Ignorar</button>
+    </div>
+  </section>
+
+  <section>
+    <label>Fundo</label><select id="fundo"></select>
+    <label><input type="checkbox" id="tirar" checked> Tirar o fundo da foto</label>
+    <label><input type="checkbox" id="limpar" checked> Apagar sobras soltas na borda</label>
+    <small>Sobrou algo? Clique em cima, na imagem.</small>
+    <button class="cheio cinza" id="desfazer">Desfazer o último apagar</button>
+    <label>Título do anúncio</label><textarea id="titulo" rows="3"></textarea>
+    <label>Ou cole a lista completa</label><textarea id="lista" rows="4" wrap="off"></textarea>
+    <label><input type="checkbox" id="motor" checked> Mostrar motor e versão</label>
+    <label>Compatibilidades (pode corrigir, uma por linha)</label><textarea id="linhas" rows="5"></textarea>
+    <p id="aviso"></p>
+    <button class="cheio" id="salvar">Salvar e baixar esta foto</button>
+    <button class="cheio" id="salvarTodas">Salvar e baixar todas</button>
+  </section>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+let fotos = [], atual = null, espera = null, pedidoPrevia = 0;
+
+async function chamar(caminho, corpo) {
+  const opcoes = corpo === undefined ? {} : {
+    method: "POST", headers: {"X-Pagina": "1"},
+    body: corpo instanceof Blob ? corpo : JSON.stringify(corpo)
+  };
+  const resposta = await fetch(caminho, opcoes).catch(() => {
+    throw new Error("Sem contato com o servidor. O computador principal está ligado?");
+  });
+  const dados = await resposta.json();
+  if (!resposta.ok) throw new Error(dados.erro);
+  return dados;
+}
+
+const avisar = texto => { $("aviso").textContent = texto; };
+const linhasDe = texto => texto.split("\n").map(l => l.trim()).filter(Boolean);
+const pedido = f => ({id: f.id, linhas: f.linhas, fundo: $("fundo").value,
+  tirar: $("tirar").checked, limpar: $("limpar").checked, cliques: f.cliques,
+  nome: f.nome.replace(/\.[^.]+$/, "")});
+
+async function adicionar(arquivos) {
+  const primeira = fotos.length;
+  const escolhidas = [...arquivos].sort((a, b) => a.name.localeCompare(b.name));
+  for (const arquivo of escolhidas) {
+    try {
+      avisar("Enviando " + arquivo.name + "...");
+      const {id} = await chamar("/api/foto", arquivo);
+      const nome = arquivo.name.replace(/\.[^.]+$/, "");
+      const {linhas} = await chamar("/api/ler", {titulo: nome});
+      fotos.push({id, nome: arquivo.name, titulo: linhas.length ? nome : "",
+                  lista: "", linhas, ignoradas: [], cliques: [], ignorado: null});
+    } catch (erro) { avisar(arquivo.name + ": " + erro.message); }
+  }
+  if (fotos.length > primeira) { avisar(""); selecionar(primeira); }
+}
+
+function desenharLista() {
+  $("fotos").textContent = "";
+  fotos.forEach((f, i) => {
+    const linha = document.createElement("div");
+    const nome = document.createElement("button");
+    nome.className = "nome" + (i === atual ? " atual" : "");
+    nome.textContent = f.nome.slice(0, 22);
+    nome.onclick = () => selecionar(i);
+    const tirar = document.createElement("button");
+    tirar.textContent = "✕";
+    tirar.onclick = () => {
+      fotos.splice(i, 1);
+      if (atual > i || atual === fotos.length) atual--;
+      selecionar(fotos.length ? atual : null);
+    };
+    linha.append(nome, tirar);
+    $("fotos").append(linha);
+  });
+}
+
+function selecionar(posicao) {
+  clearTimeout(espera);
+  atual = posicao;
+  const f = fotos[atual] || {titulo: "", lista: "", linhas: []};
+  $("titulo").value = f.titulo;
+  $("lista").value = f.lista;
+  $("linhas").value = f.linhas.join("\n");
+  desenharLista();
+  mostrar();
+}
+
+async function mostrar(clique) {
+  const numero = ++pedidoPrevia;
+  const f = fotos[atual];
+  $("alerta").textContent = "";
+  $("corrigir").hidden = $("ignorar").hidden = true;
+  if (!f) { $("previa").hidden = true; $("vazio").hidden = false; return; }
+  avisar("Montando a imagem...");
+  let dados;
+  try { dados = await chamar("/api/previa", {...pedido(f), clique}); }
+  catch (erro) { if (numero === pedidoPrevia) avisar(erro.message); return; }
+  if (numero !== pedidoPrevia) return;  // chegou atrasada
+  f.cliques = dados.cliques;
+  f.corrigidas = dados.corrigidas;
+  $("previa").src = "data:image/jpeg;base64," + dados.imagem;
+  $("previa").hidden = false;
+  $("vazio").hidden = true;
+  avisar(f.ignoradas.length ? "Ficou de fora (veículo desconhecido):\n" + f.ignoradas.slice(0, 3).join("\n")
+         : f.linhas.length ? "Confira a lista antes de salvar." : "Digite o título do anúncio.");
+  const ignorado = f.ignorado === f.linhas.join("\n");
+  const erro = !ignorado && dados.avisos.length > 0;
+  $("alerta").className = erro ? "erro" : "";
+  $("alerta").textContent = ignorado ? "Avisos da FIPE ignorados nesta foto."
+    : erro ? "⚠ Confira:\n" + dados.avisos.join("\n")
+    : dados.sem_base.length ? "Não conferido (marca fora da base): " + dados.sem_base.join(", ")
+    : f.linhas.length ? "✓ Carros e anos conferem com a FIPE." : "";
+  $("corrigir").hidden = $("ignorar").hidden = !erro;
+  $("corrigir").disabled = f.corrigidas.join("\n") === f.linhas.join("\n");
+}
+
+function depois(funcao) {  // espera parar de digitar
+  clearTimeout(espera);
+  const f = fotos[atual];
+  if (f) espera = setTimeout(() => funcao(f), 400);
+}
+
+async function ler(f) {
+  try {
+    const dados = await chamar("/api/ler", {titulo: f.titulo, lista: f.lista, motor: $("motor").checked});
+    f.linhas = dados.linhas;
+    f.ignoradas = dados.ignoradas;
+  } catch (erro) { avisar(erro.message); return; }
+  if (f === fotos[atual]) { $("linhas").value = f.linhas.join("\n"); mostrar(); }
+}
+
+// Os textos são guardados na hora, para não se perderem ao trocar de foto.
+$("titulo").oninput = () => { const f = fotos[atual]; if (f) { f.titulo = $("titulo").value; if (!f.lista.trim()) depois(ler); } };
+$("lista").oninput = () => { const f = fotos[atual]; if (f) { f.lista = $("lista").value; depois(ler); } };
+$("linhas").oninput = () => { const f = fotos[atual]; if (f) { f.linhas = linhasDe($("linhas").value); depois(() => mostrar()); } };
+$("motor").onchange = () => fotos.filter(f => f.lista.trim()).forEach(ler);
+$("tirar").onchange = $("limpar").onchange = () => mostrar();
+$("fundo").onchange = () => { localStorage.fundo = $("fundo").value; mostrar(); };
+
+$("adicionar").onclick = () => $("arquivos").click();
+$("arquivos").onchange = async () => { await adicionar($("arquivos").files); $("arquivos").value = ""; };
+document.ondragover = e => e.preventDefault();
+document.ondrop = e => { e.preventDefault(); adicionar(e.dataTransfer.files); };
+$("limparLista").onclick = () => { fotos = []; selecionar(null); avisar(""); };
+
+$("varios").onclick = () => {
+  if (!fotos.length) return avisar("Adicione as fotos primeiro.");
+  const caixa = document.createElement("dialog");
+  caixa.innerHTML = '<p>Um título por linha, na ordem das fotos.</p>' +
+    '<textarea rows="12" cols="70" wrap="off"></textarea><p><button>Aplicar</button> <button class="cinza">Cancelar</button></p>';
+  document.body.append(caixa);
+  const [aplicar, cancelar] = caixa.querySelectorAll("button");
+  cancelar.onclick = () => caixa.close();
+  caixa.onclose = () => caixa.remove();
+  aplicar.onclick = async () => {
+    const titulos = linhasDe(caixa.querySelector("textarea").value);
+    if (titulos.length !== fotos.length) return alert(`São ${fotos.length} fotos e ${titulos.length} títulos.`);
+    caixa.close();
+    for (const [i, f] of fotos.entries()) { f.titulo = titulos[i]; f.lista = ""; await ler(f); }
+    selecionar(0);
+  };
+  caixa.showModal();
+};
+
+$("previa").onclick = e => {
+  if (!$("tirar").checked) return;
+  const q = $("previa").getBoundingClientRect();
+  mostrar([(e.clientX - q.left) / q.width, (e.clientY - q.top) / q.height]);
+};
+$("desfazer").onclick = () => {
+  const f = fotos[atual];
+  if (!f || !f.cliques.length) return avisar("Não há clique para desfazer nesta foto.");
+  f.cliques.pop();
+  mostrar();
+};
+$("corrigir").onclick = () => {
+  const f = fotos[atual];
+  f.linhas = f.corrigidas;
+  $("linhas").value = f.linhas.join("\n");
+  mostrar();
+};
+$("ignorar").onclick = () => { fotos[atual].ignorado = fotos[atual].linhas.join("\n"); mostrar(); };
+
+async function listarProntas() {
+  const {fundos, arquivos} = await chamar("/api/inicio");
+  if (!$("fundo").options.length) {
+    fundos.forEach(n => $("fundo").add(new Option(n)));
+    if (fundos.includes(localStorage.fundo)) $("fundo").value = localStorage.fundo;
+  }
+  $("prontas").textContent = "";
+  for (const nome of arquivos) {
+    const link = document.createElement("a");
+    link.href = "/pronta/" + encodeURIComponent(nome);
+    link.textContent = nome.slice(11).replace(/_[0-9a-f]{6}\.jpg$/, "");
+    $("prontas").append(link);
+  }
+}
+
+async function salvar(f) {
+  const {arquivo, novos} = await chamar("/api/salvar", pedido(f));
+  const link = document.createElement("a");
+  link.href = "/pronta/" + encodeURIComponent(arquivo);
+  link.download = "";
+  document.body.append(link);
+  link.click();
+  link.remove();
+  return novos;
+}
+
+async function salvarFotos(escolhidas) {
+  const falhas = [], novos = [];
+  let salvas = 0;
+  $("salvar").disabled = $("salvarTodas").disabled = true;
+  for (const f of escolhidas) {
+    try {
+      if (!f.linhas.length) throw new Error("sem compatibilidades");
+      const {avisos} = await chamar("/api/previa", pedido(f));
+      if (avisos.length && f.ignorado !== f.linhas.join("\n")) {
+        if (escolhidas.length > 1) throw new Error("aviso da FIPE (Corrigir ou Ignorar)");
+        if (!confirm("Esta lista não bate com a FIPE. Salvar mesmo assim?")) continue;
+      }
+      novos.push(...await salvar(f));
+      salvas++;
+    } catch (erro) { falhas.push(f.nome + ": " + erro.message); }
+  }
+  $("salvar").disabled = $("salvarTodas").disabled = false;
+  await listarProntas().catch(() => {});
+  avisar(`${salvas} foto(s) salva(s).` + (novos.length ? "\nNovo no banco: " + novos.join(", ") : "")
+         + (falhas.length ? "\nNão salvas:\n" + falhas.join("\n") : ""));
+}
+
+$("salvar").onclick = () => { if (fotos[atual]) salvarFotos([fotos[atual]]); };
+$("salvarTodas").onclick = () => salvarFotos([...fotos]);
+
+listarProntas().catch(erro => avisar(erro.message));
+</script>
+</body>
+</html>
