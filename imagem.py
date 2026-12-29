@@ -95,16 +95,41 @@ def _quebrar(texto, fonte, largura):
     return partes
 
 
-def _ajustar_lista(linhas, largura, altura):
-    """Acha a maior letra em que toda a lista cabe na faixa azul."""
-    for tamanho in range(66, 21, -2):
+def _ajustar_coluna(linhas, largura, altura, minimo, maximo=66):
+    """Maior letra em que as linhas cabem em uma coluna (ou None)."""
+    for tamanho in range(maximo, minimo - 1, -2):
         fonte = _fonte(tamanho)
         blocos = [_quebrar(linha.upper(), fonte, largura) for linha in linhas]
         passo, espaco = int(tamanho * 1.1), int(tamanho * 0.45)
         total = sum(len(b) for b in blocos) * passo + espaco * (len(blocos) - 1)
         cabe_largura = all(fonte.getlength(p) <= largura for b in blocos for p in b)
         if total <= altura and cabe_largura:
-            return fonte, blocos, passo, espaco, total
+            return tamanho, blocos, passo, espaco, total
+    return None
+
+
+def _ajustar_lista(linhas, altura):
+    """Devolve as colunas: uma só, ou duas se a letra ficaria pequena demais."""
+    uma = _ajustar_coluna(linhas, TAMANHO - 100, altura, 22)
+    if uma and uma[0] >= 34:
+        return [(TAMANHO // 2, uma)]
+    melhor = None
+    # Procura onde dividir para as duas colunas ficarem com a maior letra.
+    for corte in range(1, len(linhas)):
+        if " - " not in linhas[corte] and " - " in linhas[corte - 1]:
+            continue  # não separa o motor do seu veículo
+        a = _ajustar_coluna(linhas[:corte], TAMANHO // 2 - 50, altura, 18)
+        b = _ajustar_coluna(linhas[corte:], TAMANHO // 2 - 50, altura, 18)
+        if a and b and (not melhor or min(a[0], b[0]) > melhor[0]):
+            # As duas colunas usam a mesma letra.
+            letra = min(a[0], b[0])
+            a = _ajustar_coluna(linhas[:corte], TAMANHO // 2 - 50, altura, 18, letra)
+            b = _ajustar_coluna(linhas[corte:], TAMANHO // 2 - 50, altura, 18, letra)
+            melhor = (letra, [(TAMANHO // 4 + 5, a), (TAMANHO * 3 // 4 - 5, b)])
+    if melhor and (not uma or melhor[0] > uma[0]):
+        return melhor[1]
+    if uma:
+        return [(TAMANHO // 2, uma)]
     raise ValueError("A lista é grande demais para caber na imagem.")
 
 
@@ -134,15 +159,15 @@ def montar(foto, linhas, fundo=None):
 
     if linhas:
         altura = FAIXA_LISTA[3] - FAIXA_LISTA[1] - 40
-        fonte, blocos, passo, espaco, total = _ajustar_lista(
-            linhas, TAMANHO - 100, altura)
-        y = (FAIXA_LISTA[1] + FAIXA_LISTA[3] - total) // 2
-        for bloco in blocos:
-            for parte in bloco:
-                desenho.text((TAMANHO // 2, y + passo // 2), parte, font=fonte,
-                             fill=PRETO, anchor="mm")
-                y += passo
-            y += espaco
+        for centro, (tamanho, blocos, passo, espaco, total) in _ajustar_lista(linhas, altura):
+            fonte = _fonte(tamanho)
+            y = (FAIXA_LISTA[1] + FAIXA_LISTA[3] - total) // 2
+            for bloco in blocos:
+                for parte in bloco:
+                    desenho.text((centro, y + passo // 2), parte, font=fonte,
+                                 fill=PRETO, anchor="mm")
+                    y += passo
+                y += espaco
     return tela
 
 

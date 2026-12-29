@@ -19,6 +19,14 @@ de `17/21`, porque o Windows não aceita barra), a lista sai sozinha. Ou use
 
 Use a imagem pronta como segunda foto do anúncio, deixando a capa limpa.
 
+## Lista completa (catálogo ou outro anúncio)
+
+Na aba **Lista completa**, cole a lista de compatibilidades. O programa junta os
+anos de cada veículo para caber na imagem. Aceita blocos `Montadora/Modelo/Ano/Motor`
+e linhas como `Jeep Compass 2.0 Trailhawk 2017/2024`. **Mostrar motor e versão**
+liga ou desliga o detalhe. Enquanto houver lista colada, ela vale no lugar do título.
+Sempre confira o resumo: se algo ficar de fora, o programa avisa.
+
 ## Fundos
 
 Escolha o fundo no alto da coluna da direita. Para acrescentar outro, coloque uma
@@ -52,6 +60,6 @@ Abra `veiculos.csv` no Bloco de Notas e acrescente uma linha:
 | `titulo.py` | lê o título |
 | `imagem.py` | desenha a imagem (cores, faixas e letra) |
 | `recorte.py` | tira o fundo da peça |
-| `sobras.py` | apaga o que sobrou do recorte |
+| `lista.py` | resume a lista completa colada |\n| `sobras.py` | apaga o que sobrou do recorte |
 | `veiculos.csv` | lista de veículos |
 | `test_titulo.py` | testes da leitura de títulos |

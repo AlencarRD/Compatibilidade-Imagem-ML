@@ -8,6 +8,7 @@ import customtkinter as ctk
 from tkinterdnd2 import DND_FILES, TkinterDnD
 
 import imagem
+import lista
 import recorte
 import sobras
 import titulo
@@ -35,6 +36,7 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper):
         self.fundo = ctk.StringVar(value=self._fundo_salvo())
         self.tirar_fundo = ctk.BooleanVar(value=True)
         self.limpar_sobras = ctk.BooleanVar(value=True)
+        self.mostrar_motor = ctk.BooleanVar(value=True)
         self._recortando = set()  # fotos sendo recortadas agora
         self._erros = {}  # foto -> motivo de não ter recortado
 
@@ -93,15 +95,25 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper):
         ctk.CTkButton(quadro, text="Desfazer o último apagar", fg_color="gray40",
                       command=self.desfazer).pack(fill="x", padx=10, pady=(2, 0))
 
-        ctk.CTkLabel(quadro, text="Título do anúncio").pack(
-            anchor="w", padx=10, pady=(10, 2))
-        self.caixa_titulo = ctk.CTkTextbox(quadro, width=320, height=80, wrap="word")
-        self.caixa_titulo.pack(padx=10)
+        abas = ctk.CTkTabview(quadro, width=320, height=150)
+        abas.pack(padx=10, pady=(4, 0))
+        aba_titulo, aba_lista = abas.add("Título"), abas.add("Lista completa")
+
+        self.caixa_titulo = ctk.CTkTextbox(aba_titulo, width=300, height=100, wrap="word")
+        self.caixa_titulo.pack(fill="both", expand=True)
         self.caixa_titulo.bind("<KeyRelease>", lambda e: self._agendar(self._leu_titulo))
+
+        self.caixa_lista = ctk.CTkTextbox(aba_lista, width=300, height=72, wrap="none")
+        self.caixa_lista.pack(fill="x")
+        for evento in ("<KeyRelease>", "<<Paste>>", "<<Cut>>"):
+            self.caixa_lista.bind(evento, lambda e: self._agendar(self._leu_lista))
+        ctk.CTkCheckBox(aba_lista, text="Mostrar motor e versão",
+                        variable=self.mostrar_motor, command=self._trocar_motor
+                        ).pack(anchor="w", pady=(6, 0))
 
         ctk.CTkLabel(quadro, text="Compatibilidades (pode corrigir, uma por linha)").pack(
             anchor="w", padx=10, pady=(15, 2))
-        self.caixa_linhas = ctk.CTkTextbox(quadro, width=320, height=130, wrap="word")
+        self.caixa_linhas = ctk.CTkTextbox(quadro, width=320, height=100, wrap="word")
         self.caixa_linhas.pack(padx=10)
         self.caixa_linhas.bind("<KeyRelease>", lambda e: self._agendar(self._editou_linhas))
 
@@ -163,7 +175,7 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper):
             nome = Path(caminho).stem
             linhas = titulo.extrair(nome)
             item = {"caminho": caminho, "titulo": nome if linhas else "",
-                    "linhas": linhas, "cliques": [], "cache": (None, None)}
+                    "linhas": linhas, "lista": "", "ignoradas": [], "cliques": [], "cache": (None, None)}
             item["quadro"] = quadro = ctk.CTkFrame(self.lista, fg_color="transparent")
             quadro.pack(fill="x", pady=1)
             ctk.CTkButton(
@@ -207,6 +219,7 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper):
             item["quadro"].destroy()
         self.itens, self.atual, self._previa = [], None, None
         self.caixa_titulo.delete("1.0", "end")
+        self.caixa_lista.delete("1.0", "end")
         self.caixa_linhas.delete("1.0", "end")
         self.aviso.configure(text="")
         self._sem_previa("Lista vazia. Arraste as fotos para cá.")
@@ -219,6 +232,7 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper):
                 fg_color=("gray75", "gray30") if i == posicao else "transparent")
         item = self.itens[posicao]
         self._preencher(self.caixa_titulo, item["titulo"])
+        self._preencher(self.caixa_lista, item["lista"])
         self._preencher(self.caixa_linhas, "\n".join(item["linhas"]))
         self._mostrar()
 
@@ -244,6 +258,7 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper):
                 return
             for item, texto in zip(self.itens, titulos):
                 item["titulo"], item["linhas"] = texto, titulo.extrair(texto)
+                item["lista"], item["ignoradas"] = "", []
             janela.destroy()
             self.atual = None
             self.selecionar(0)
@@ -275,9 +290,40 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper):
         texto = " ".join(self.caixa_titulo.get("1.0", "end").split())
         if texto == item["titulo"]:
             return
-        item["titulo"], item["linhas"] = texto, titulo.extrair(texto)
+        item["titulo"] = texto
+        if item["lista"]:  # a lista completa colada vale mais que o título
+            return
+        item["linhas"] = titulo.extrair(texto)
         self._preencher(self.caixa_linhas, "\n".join(item["linhas"]))
         self._mostrar()
+
+    def _leu_lista(self):
+        if self.atual is None:
+            return
+        item = self.itens[self.atual]
+        texto = self.caixa_lista.get("1.0", "end").strip()
+        if texto == item["lista"]:
+            return
+        item["lista"] = texto
+        self._resumir(item)
+
+    def _resumir(self, item):
+        if item["lista"]:
+            item["linhas"], item["ignoradas"] = lista.resumir(
+                item["lista"], self.mostrar_motor.get())
+        else:
+            item["linhas"], item["ignoradas"] = titulo.extrair(item["titulo"]), []
+        self._preencher(self.caixa_linhas, "\n".join(item["linhas"]))
+        self._mostrar()
+
+    def _trocar_motor(self):
+        self._aplicar_pendente()
+        for item in self.itens:
+            if item["lista"] and item is not self.itens[self.atual]:
+                item["linhas"], item["ignoradas"] = lista.resumir(
+                    item["lista"], self.mostrar_motor.get())
+        if self.atual is not None and self.itens[self.atual]["lista"]:
+            self._resumir(self.itens[self.atual])
 
     def _editou_linhas(self):
         if self.atual is None:
@@ -374,13 +420,16 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper):
             return
         self._previa = ctk.CTkImage(pronta, size=(TAMANHO_PREVIA, TAMANHO_PREVIA))
         self.rotulo_previa.configure(image=self._previa, text="")
-        if not item["titulo"] and not item["linhas"]:
+        if item["ignoradas"]:
+            aviso = ("Atenção, ficou de fora (veículo desconhecido):\n"
+                     + "\n".join(l[:45] for l in item["ignoradas"][:3]))
+        elif not item["titulo"] and not item["linhas"]:
             aviso = "Digite ou cole o título do anúncio."
         elif not item["linhas"]:
             aviso = ("Não reconheci nenhum veículo. Escreva as linhas à mão ou "
                      "acrescente o veículo no arquivo veiculos.csv.")
         elif any(not any(c.isdigit() for c in linha[-4:]) and "diante" not in linha
-                 for linha in item["linhas"]):
+                 for linha in item["linhas"] if " - " in linha):
             aviso = "Atenção: há veículo sem ano. Confira."
         else:
             aviso = "Confira a lista antes de salvar."
