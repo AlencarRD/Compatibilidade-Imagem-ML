@@ -36,6 +36,7 @@ PASTA = Path(__file__).parent
 PORTA = 8750
 ARQUIVO_SENHA = PASTA / "senha.txt"
 PAGINA = PASTA / "pagina.html"
+MARCA = PASTA / "marca"  # logo, folha e roda usadas pela página
 ENVIADAS = PASTA / "web_enviadas"  # fotos recebidas, apagadas depois de um dia
 PRONTAS = PASTA / "web_prontas"  # imagens prontas, guardadas 1 dia útil
 ACESSOS = PASTA / "acessos.log"  # para descobrir por que um computador não entra
@@ -241,6 +242,13 @@ class Atendente(BaseHTTPRequestHandler):
                                   **prontas()})
         elif self.path == "/api/versao":
             self._responder(200, {"versao": publicada()[1]})
+        elif self.path.startswith("/marca/"):
+            nome = self.path[len("/marca/"):]
+            arquivo = next((a for a in MARCA.glob("*.png") if a.name == nome), None)
+            if arquivo is None:
+                self._responder(404, {"erro": "Imagem não encontrada."})
+            else:
+                self._responder(200, arquivo.read_bytes(), "image/png")
         elif self.path.startswith("/pronta/"):
             nome = unquote(self.path[len("/pronta/"):])
             arquivo = next((a for a in PRONTAS.glob("*.jpg") if a.name == nome), None)

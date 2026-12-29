@@ -3,75 +3,198 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Compatibilidade nas fotos</title>
+<title>Skina - Compatibilidade nas fotos</title>
+<link rel="icon" type="image/png" href="/marca/selo.png">
 <style>
-  body { margin: 0; font: 15px system-ui, sans-serif; background: #1e1f22; color: #eee; }
-  main { display: grid; grid-template-columns: 230px minmax(0, 1fr) 340px; gap: 12px; padding: 12px; }
-  @media (max-width: 1000px) { main { grid-template-columns: 1fr; } }
-  section { background: #2b2d31; border-radius: 10px; padding: 10px; }
-  button, select, textarea, input { font: inherit; }
-  button { background: #1f6aa5; color: #fff; border: 0; border-radius: 6px; padding: 8px 12px; cursor: pointer; }
-  button.cinza { background: #555; }
-  button:disabled { opacity: .5; cursor: default; }
-  textarea, select { width: 100%; box-sizing: border-box; background: #1e1f22; color: #eee; border: 1px solid #555; border-radius: 6px; padding: 6px; }
-  label { display: block; margin: 8px 0 3px; }
-  .cheio { width: 100%; margin-top: 6px; }
-  #fotos div { display: flex; gap: 4px; margin-top: 4px; }
-  #fotos button { background: transparent; text-align: left; overflow: hidden; white-space: nowrap; }
-  #fotos button.nome { flex: 1; }
-  #fotos button.atual { background: #555; }
-  #previa { display: block; width: 100%; max-width: 620px; margin: 0 auto; }
-  #vazio { text-align: center; padding: 120px 10px; }
-  #alerta { max-width: 620px; margin: 10px auto; white-space: pre-line; text-align: center; }
-  #alerta.erro { color: #ff8a80; }
-  #prontas a { display: block; color: #8ab4f8; margin-top: 4px; word-break: break-all; }
-  #aviso { white-space: pre-line; min-height: 1.4em; }
-  #novidade { background: #8a5a00; padding: 10px; text-align: center; }
-  #novidade button { margin-left: 10px; }
+  /* Cores tiradas do tema da Skina */
+  :root {
+    --marinho: #013476; --marinho-escuro: #012454; --marinho-claro: #e8eef8;
+    --verde: #8cc63f; --verde-texto: #2f5c07; --verde-claro: #eef7e2;
+    --cinza: #77787b; --texto: #1d2433; --texto-fraco: #515a6b;
+    --fundo: #f2f4f7; --caixa: #fff; --linha: #d5dae3; --borda-campo: #808797;
+    --alerta: #6b4300; --alerta-fundo: #fff3d1; --erro: #9f1410;
+    --raio: 10px;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; font: 16px/1.5 system-ui, "Segoe UI", sans-serif; background: var(--fundo); color: var(--texto); }
+  button, select, textarea, input { font: inherit; color: inherit; }
+  :focus-visible { outline: 3px solid var(--marinho); outline-offset: 2px; }
+
+  header { display: flex; align-items: center; gap: 24px; padding: 8px 24px; background: var(--caixa);
+           border-bottom: 4px solid var(--verde); position: relative; overflow: hidden; }
+  header img.logo { height: 48px; width: auto; }
+  header h1 { margin: 0; font-size: 20px; line-height: 1.2; color: var(--marinho); border-left: 1px solid var(--linha); padding-left: 24px; }
+  header p { margin: 0; font-size: 14px; color: var(--texto-fraco); font-weight: 400; }
+  header img.roda { position: absolute; right: -24px; top: -28px; height: 140px; opacity: .14; pointer-events: none; }
+
+  .faixa { background: var(--alerta-fundo); color: var(--alerta); border-bottom: 1px solid #e0b85a; padding: 12px 24px;
+           display: flex; gap: 16px; align-items: center; justify-content: center; flex-wrap: wrap; }
+
+  main { display: grid; grid-template-columns: 272px 368px minmax(0, 1fr); gap: 16px; padding: 16px; align-items: start; }
+  @media (max-width: 1100px) { main { grid-template-columns: 240px minmax(0, 1fr); } #centro { grid-column: 1 / -1; } }
+  @media (max-width: 760px) { main { grid-template-columns: 1fr; } header h1 { display: none; } }
+  section { background: var(--caixa); border: 1px solid var(--linha); border-radius: var(--raio); padding: 16px; }
+  h2 { margin: 0 0 12px; font-size: 18px; display: flex; align-items: center; gap: 8px; color: var(--marinho); }
+  h2 b { width: 28px; height: 28px; border-radius: 50%; background: var(--marinho); color: #fff; font-size: 15px;
+         display: inline-flex; align-items: center; justify-content: center; flex: none; }
+  h3 { margin: 24px 0 8px; font-size: 14px; color: var(--texto-fraco); }
+
+  button { min-height: 40px; padding: 8px 16px; border: 1px solid var(--marinho); border-radius: 8px; background: var(--caixa);
+           color: var(--marinho); font-weight: 600; cursor: pointer; }
+  button:hover:not(:disabled) { background: var(--marinho-claro); }
+  button.principal { background: var(--marinho); color: #fff; min-height: 48px; }
+  button.principal:hover:not(:disabled) { background: var(--marinho-escuro); }
+  button:disabled { opacity: .45; cursor: default; }
+  button.discreto { border-color: transparent; font-weight: 500; }
+  .cheio { width: 100%; margin-top: 8px; }
+
+  label { display: block; margin: 16px 0 4px; font-weight: 600; }
+  label.opcao { display: flex; gap: 8px; align-items: center; font-weight: 400; margin: 4px 0; min-height: 32px; }
+  label.opcao input { width: 18px; height: 18px; accent-color: var(--marinho); }
+  textarea, select { width: 100%; border: 1px solid var(--borda-campo); border-radius: 8px; background: #fff; padding: 8px 12px; }
+  textarea { resize: vertical; }
+  .ajuda { display: flex; justify-content: space-between; gap: 8px; font-size: 14px; color: var(--texto-fraco); margin: 4px 0 0; }
+  .ajuda.passou { color: var(--erro); font-weight: 600; }
+  details { border-top: 1px solid var(--linha); margin-top: 16px; }
+  summary { cursor: pointer; font-weight: 600; min-height: 40px; display: flex; align-items: center; gap: 8px; }
+  summary::before { content: "▸"; color: var(--marinho); }
+  details[open] > summary::before { content: "▾"; }
+
+  #soltar { border: 2px dashed var(--borda-campo); border-radius: var(--raio); padding: 16px; text-align: center; }
+  body.arrastando #soltar, body.arrastando #vazio { border-color: var(--marinho); background: var(--marinho-claro); }
+  #soltar small { display: block; color: var(--texto-fraco); margin-top: 8px; }
+  #fotos { list-style: none; margin: 8px 0 0; padding: 0; max-height: 46vh; overflow: auto; }
+  #fotos li { display: flex; gap: 4px; align-items: center; margin-top: 4px; }
+  #fotos .nome { flex: 1; min-width: 0; display: flex; gap: 8px; align-items: center; text-align: left; padding: 4px 8px;
+                 border-color: transparent; color: var(--texto); font-weight: 400; }
+  #fotos .nome[aria-current="true"] { background: var(--marinho-claro); border-color: var(--marinho); }
+  #fotos img { width: 40px; height: 40px; object-fit: cover; border-radius: 6px; background: var(--fundo); flex: none; }
+  #fotos .texto { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #fotos .estado { display: block; font-size: 12px; color: var(--texto-fraco); }
+  #fotos .estado.ok { color: var(--verde-texto); font-weight: 600; }
+  #fotos .tirar { min-width: 36px; padding: 0; border-color: transparent; color: var(--texto-fraco); }
+  #prontas a { display: block; color: var(--marinho); padding: 4px 0; word-break: break-word; }
+
+  #centro { position: relative; overflow: hidden; }
+  #centro > img.folha { position: absolute; right: -16px; bottom: -24px; height: 120px; opacity: .16; transform: rotate(18deg); pointer-events: none; }
+  /* a prévia acompanha a altura da tela, para o botão de salvar ficar à vista */
+  #quadro { position: relative; max-width: clamp(320px, calc(100vh - 340px), 620px); margin: 0 auto; }
+  #previa { display: block; width: 100%; border-radius: 8px; border: 1px solid var(--linha); }
+  #previa.apaga { cursor: crosshair; }
+  #quadro.ocupado #previa { opacity: .45; }
+  #quadro.ocupado::after { content: ""; position: absolute; left: calc(50% - 24px); top: calc(50% - 24px); width: 48px; height: 48px;
+    border: 5px solid var(--marinho-claro); border-top-color: var(--marinho); border-radius: 50%; animation: girar .9s linear infinite; }
+  @keyframes girar { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { #quadro.ocupado::after { animation: none; } }
+  #vazio { max-width: 620px; margin: 0 auto; text-align: center; padding: 32px 16px; border: 2px dashed var(--linha); border-radius: var(--raio); }
+  #vazio img { height: 168px; width: auto; }
+  #vazio p { margin: 16px 0; color: var(--texto-fraco); }
+  #vazio button { min-width: 220px; }
+
+  .acoes { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin: 12px auto 0; max-width: 620px; position: relative; }
+  .acoes .principal { flex: 1 1 260px; }
+  .acoes button:not(.principal) { flex: 0 1 auto; min-height: 48px; }
+  #alerta { max-width: 620px; margin: 16px auto 0; border-radius: 8px; padding: 12px 16px; position: relative; }
+  #alerta.erro { background: var(--alerta-fundo); color: var(--alerta); border: 1px solid #e0b85a; }
+  #alerta.certo { background: var(--verde-claro); color: var(--verde-texto); border: 1px solid var(--verde); }
+  #alerta.info { background: var(--fundo); color: var(--texto-fraco); border: 1px solid var(--linha); }
+  #alerta ul { margin: 8px 0; padding-left: 20px; }
+  #alerta p { margin: 0; }
+  #alerta button { margin-right: 8px; }
+  #aviso { white-space: pre-line; min-height: 24px; text-align: center; margin: 8px 0 0; color: var(--texto-fraco); position: relative; }
+  .atalhos { text-align: center; font-size: 13px; color: var(--texto-fraco); margin: 8px 0 0; position: relative; }
+  kbd { font: 12px ui-monospace, Consolas, monospace; border: 1px solid var(--borda-campo); border-radius: 4px; padding: 0 4px; }
+
+  dialog { border: 1px solid var(--linha); border-radius: var(--raio); width: min(640px, 92vw); padding: 24px; }
+  dialog::backdrop { background: rgb(1 36 84 / .55); }
+  dialog p { margin-top: 0; }
+  footer { text-align: center; padding: 8px 16px 24px; }
+  footer img { height: 32px; opacity: .75; }
 </style>
 </head>
 <body>
-<div id="novidade" hidden>
-  Há uma versão nova do programa. <b>Ao atualizar (F5), as fotos que estão na lista serão perdidas:</b>
-  salve antes as que estiver montando.
+<header>
+  <img class="logo" src="/marca/logo.png" alt="Skina Ecopeças">
+  <h1>Compatibilidade nas fotos<p>Anúncios do Mercado Livre</p></h1>
+  <img class="roda" src="/marca/roda.png" alt="">
+</header>
+<div id="novidade" class="faixa" role="alert" hidden>
+  <span>Há uma versão nova do programa. <b>Ao atualizar (F5), as fotos que estão na lista serão perdidas:</b>
+  salve antes as que estiver montando.</span>
   <button id="atualizar">Atualizar agora</button>
 </div>
+
 <main>
-  <section>
-    <button class="cheio" id="adicionar">Adicionar fotos</button>
+  <section aria-labelledby="t1">
+    <h2 id="t1"><b>1</b> Fotos</h2>
+    <div id="soltar">
+      <button class="principal cheio" id="adicionar">Adicionar fotos</button>
+      <small>ou arraste para a página, ou cole com <kbd>Ctrl</kbd> <kbd>V</kbd></small>
+    </div>
     <input type="file" id="arquivos" accept=".jpg,.jpeg,.png,.webp,.bmp" multiple hidden>
-    <button class="cheio cinza" id="varios">Colar vários títulos</button>
-    <button class="cheio cinza" id="limparLista">Limpar lista</button>
-    <div id="fotos"></div>
-    <label>Prontas (ficam 1 dia útil)</label>
+    <ul id="fotos"></ul>
+    <button class="cheio" id="varios" hidden>Colar vários títulos</button>
+    <button class="cheio discreto" id="limparLista" hidden>Limpar lista</button>
+    <h3>Imagens prontas (ficam 1 dia útil)</h3>
     <div id="prontas"></div>
   </section>
 
-  <section>
-    <div id="vazio">Arraste as fotos para cá ou clique em "Adicionar fotos".</div>
-    <img id="previa" alt="Prévia" hidden>
-    <div id="alerta"></div>
-    <div style="text-align:center">
-      <button id="corrigir" hidden>Corrigir</button>
-      <button id="ignorar" class="cinza" hidden>Ignorar</button>
-    </div>
+  <section id="dados" aria-labelledby="t2">
+    <h2 id="t2"><b>2</b> Título e carros</h2>
+    <label for="titulo">Título do anúncio</label>
+    <textarea id="titulo" rows="3" disabled></textarea>
+    <p class="ajuda" id="contagem"><span>Ex.: Painel Porta Polo Virtus 2018 a 2025</span><span id="letras">0/60</span></p>
+
+    <label for="linhas">Compatibilidades na imagem</label>
+    <textarea id="linhas" rows="5" disabled></textarea>
+    <p class="ajuda">Uma por linha. Pode corrigir à mão.</p>
+
+    <details id="detLista">
+      <summary>Colar lista completa (catálogo)</summary>
+      <label for="lista">Lista</label>
+      <textarea id="lista" rows="5" wrap="off" disabled></textarea>
+      <label class="opcao"><input type="checkbox" id="motor" checked> Mostrar motor e versão</label>
+    </details>
+
+    <details>
+      <summary>Opções da imagem</summary>
+      <label for="fundo">Fundo (vale para todas)</label>
+      <select id="fundo"></select>
+      <label class="opcao"><input type="checkbox" id="tirar" checked> Tirar o fundo da foto</label>
+      <label class="opcao"><input type="checkbox" id="limpar" checked> Apagar sobras soltas na borda</label>
+    </details>
   </section>
 
-  <section>
-    <label>Fundo</label><select id="fundo"></select>
-    <label><input type="checkbox" id="tirar" checked> Tirar o fundo da foto</label>
-    <label><input type="checkbox" id="limpar" checked> Apagar sobras soltas na borda</label>
-    <small>Sobrou algo? Clique em cima, na imagem.</small>
-    <button class="cheio cinza" id="desfazer">Desfazer o último apagar</button>
-    <label>Título do anúncio</label><textarea id="titulo" rows="3"></textarea>
-    <label>Ou cole a lista completa</label><textarea id="lista" rows="4" wrap="off"></textarea>
-    <label><input type="checkbox" id="motor" checked> Mostrar motor e versão</label>
-    <label>Compatibilidades (pode corrigir, uma por linha)</label><textarea id="linhas" rows="5"></textarea>
-    <p id="aviso"></p>
-    <button class="cheio" id="salvar">Salvar e baixar esta foto</button>
-    <button class="cheio" id="salvarTodas">Salvar e baixar todas</button>
+  <section id="centro" aria-labelledby="t3">
+    <h2 id="t3"><b>3</b> Confira e salve</h2>
+    <div id="vazio">
+      <img src="/marca/selo.png" alt="">
+      <p>Comece pela foto da peça. A imagem pronta aparece aqui.</p>
+      <button class="principal" id="adicionar2">Escolher fotos</button>
+    </div>
+    <div id="quadro" hidden><img id="previa" alt="Prévia da imagem pronta"></div>
+    <div class="acoes">
+      <button class="principal" id="salvar" disabled>Salvar e baixar</button>
+      <button id="salvarTodas" hidden>Salvar todas</button>
+      <button id="desfazer" disabled>Desfazer apagar</button>
+    </div>
+    <div id="alerta" role="status" hidden></div>
+    <p id="aviso" role="status"></p>
+    <p class="atalhos"><kbd>Ctrl</kbd> <kbd>Enter</kbd> salva · <kbd>Ctrl</kbd> <kbd>Z</kbd> desfaz · clique numa sobra da imagem para apagar</p>
+    <img class="folha" src="/marca/folha.png" alt="">
   </section>
 </main>
+<footer><img src="/marca/nome.png" alt="Skina Ecopeças"></footer>
+
+<dialog id="caixaTitulos" aria-labelledby="tTitulos">
+  <h2 id="tTitulos">Colar vários títulos</h2>
+  <p>Um título por linha, na mesma ordem das fotos.</p>
+  <textarea id="titulos" rows="12" wrap="off" aria-label="Títulos"></textarea>
+  <p class="ajuda" id="erroTitulos" role="alert"></p>
+  <div class="acoes"><button class="principal" id="aplicar">Aplicar títulos</button><button id="cancelar">Cancelar</button></div>
+</dialog>
+
 <script>
 const $ = id => document.getElementById(id);
 let fotos = [], atual = null, espera = null, pedidoPrevia = 0;
@@ -91,86 +214,144 @@ async function chamar(caminho, corpo) {
 
 const avisar = texto => { $("aviso").textContent = texto; };
 const linhasDe = texto => texto.split("\n").map(l => l.trim()).filter(Boolean);
+const semExtensao = nome => nome.replace(/\.[^.]+$/, "");
 const pedido = f => ({id: f.id, linhas: f.linhas, fundo: $("fundo").value,
   tirar: $("tirar").checked, limpar: $("limpar").checked, cliques: f.cliques,
-  titulo: f.titulo, lista: f.lista, nome: f.nome.replace(/\.[^.]+$/, "")});
+  titulo: f.titulo, lista: f.lista, nome: semExtensao(f.nome)});
 // O que foi ignorado: se o texto mudar, o aviso volta.
 const chave = f => [f.linhas.join("\n"), f.titulo, f.lista].join("\n--\n");
 
 async function adicionar(arquivos) {
   const primeira = fotos.length;
   const escolhidas = [...arquivos].sort((a, b) => a.name.localeCompare(b.name));
-  for (const arquivo of escolhidas) {
+  const falhas = [];
+  for (const [i, arquivo] of escolhidas.entries()) {
     try {
-      avisar("Enviando " + arquivo.name + "...");
+      avisar(`Enviando foto ${i + 1} de ${escolhidas.length}...`);
       const {id} = await chamar("/api/foto", arquivo);
-      const nome = arquivo.name.replace(/\.[^.]+$/, "");
+      const nome = semExtensao(arquivo.name);
+      // Imagem colada (Ctrl+V) se chama "image": não serve de título.
       const {linhas} = await chamar("/api/ler", {titulo: nome});
-      fotos.push({id, nome: arquivo.name, titulo: linhas.length ? nome : "",
-                  lista: "", linhas, ignoradas: [], cliques: [], ignorado: null});
-    } catch (erro) { avisar(arquivo.name + ": " + erro.message); }
+      fotos.push({id, nome: arquivo.name, miniatura: URL.createObjectURL(arquivo), titulo: linhas.length ? nome : "",
+                  lista: "", linhas, ignoradas: [], cliques: [], ignorado: null, salva: false});
+    } catch (erro) { falhas.push(arquivo.name + ": " + erro.message); }
   }
-  if (fotos.length > primeira) { avisar(""); selecionar(primeira); }
+  avisar(falhas.join("\n"));
+  if (fotos.length > primeira) { await selecionar(primeira); $("titulo").focus(); if (falhas.length) avisar(falhas.join("\n")); }
 }
 
 function desenharLista() {
   $("fotos").textContent = "";
   fotos.forEach((f, i) => {
-    const linha = document.createElement("div");
+    const item = document.createElement("li");
     const nome = document.createElement("button");
-    nome.className = "nome" + (i === atual ? " atual" : "");
-    nome.textContent = f.nome.slice(0, 22);
+    nome.className = "nome";
+    nome.setAttribute("aria-current", i === atual);
+    const mini = document.createElement("img");
+    mini.src = f.miniatura; mini.alt = "";
+    const texto = document.createElement("span");
+    texto.className = "texto"; texto.textContent = f.nome;
+    const estado = document.createElement("span");
+    estado.className = "estado" + (f.salva ? " ok" : "");
+    estado.textContent = f.salva ? "✓ Salva" : f.linhas.length ? "Falta salvar" : "Falta o título";
+    texto.append(estado);
+    nome.append(mini, texto);
     nome.onclick = () => selecionar(i);
     const tirar = document.createElement("button");
-    tirar.textContent = "✕";
+    tirar.className = "tirar"; tirar.textContent = "✕";
+    tirar.setAttribute("aria-label", "Tirar " + f.nome + " da lista");
     tirar.onclick = () => {
+      URL.revokeObjectURL(f.miniatura);
       fotos.splice(i, 1);
       if (atual > i || atual === fotos.length) atual--;
       selecionar(fotos.length ? atual : null);
     };
-    linha.append(nome, tirar);
-    $("fotos").append(linha);
+    item.append(nome, tirar);
+    $("fotos").append(item);
   });
+  $("varios").hidden = $("salvarTodas").hidden = fotos.length < 2;
+  $("limparLista").hidden = !fotos.length;
+  $("salvarTodas").textContent = `Salvar todas (${fotos.length})`;
+}
+
+function contar() {
+  const n = $("titulo").value.length;
+  $("letras").textContent = n + "/60";
+  $("contagem").classList.toggle("passou", n > 60);
 }
 
 function selecionar(posicao) {
   clearTimeout(espera);
   atual = posicao;
-  const f = fotos[atual] || {titulo: "", lista: "", linhas: []};
-  $("titulo").value = f.titulo;
-  $("lista").value = f.lista;
-  $("linhas").value = f.linhas.join("\n");
+  const f = fotos[atual];
+  for (const campo of ["titulo", "lista", "linhas"]) $(campo).disabled = !f;
+  $("titulo").value = f ? f.titulo : "";
+  $("lista").value = f ? f.lista : "";
+  $("linhas").value = f ? f.linhas.join("\n") : "";
+  if (f && f.lista) $("detLista").open = true;
+  contar();
   desenharLista();
-  mostrar();
+  avisar("");
+  return mostrar();
+}
+
+function alertar(tipo, texto, avisos = []) {
+  const caixa = $("alerta");
+  caixa.textContent = "";
+  caixa.hidden = !tipo;
+  if (!tipo) return;
+  caixa.className = tipo;
+  const paragrafo = document.createElement("p");
+  paragrafo.textContent = texto;
+  caixa.append(paragrafo);
+  if (!avisos.length) return;
+  const lista = document.createElement("ul");
+  for (const a of avisos) lista.append(Object.assign(document.createElement("li"), {textContent: a}));
+  const f = fotos[atual];
+  const corrigir = Object.assign(document.createElement("button"), {id: "corrigir", textContent: "Corrigir a lista"});
+  corrigir.disabled = f.corrigidas.join("\n") === f.linhas.join("\n");
+  corrigir.onclick = () => { f.linhas = f.corrigidas; f.salva = false; $("linhas").value = f.linhas.join("\n"); desenharLista(); mostrar(); };
+  const ignorar = Object.assign(document.createElement("button"), {id: "ignorar", textContent: "Ignorar aviso"});
+  ignorar.onclick = () => { f.ignorado = chave(f); mostrar(); };
+  caixa.append(lista, corrigir, ignorar);
+  if (corrigir.disabled) caixa.append(Object.assign(document.createElement("p"), {textContent: "Este aviso se corrige à mão, no título ou na lista."}));
 }
 
 async function mostrar(clique) {
   const numero = ++pedidoPrevia;
   const f = fotos[atual];
-  $("alerta").textContent = "";
-  $("corrigir").hidden = $("ignorar").hidden = true;
-  if (!f) { $("previa").hidden = true; $("vazio").hidden = false; return; }
-  avisar("Montando a imagem...");
+  $("salvar").disabled = !f;
+  $("desfazer").disabled = !(f && f.cliques.length);
+  $("previa").classList.toggle("apaga", $("tirar").checked);
+  if (!f) { alertar(); $("quadro").hidden = true; $("vazio").hidden = false; return; }
+  // A imagem anterior fica esmaecida enquanto a nova é montada.
+  if (f.imagem) $("previa").src = f.imagem; else $("previa").removeAttribute("src");
+  $("vazio").hidden = !!f.imagem;
+  $("quadro").hidden = !f.imagem;
+  $("quadro").classList.add("ocupado");
+  avisar(f.imagem ? "Atualizando a imagem..." : "Montando a imagem (a primeira demora alguns segundos)...");
   let dados;
   try { dados = await chamar("/api/previa", {...pedido(f), clique}); }
-  catch (erro) { if (numero === pedidoPrevia) avisar(erro.message); return; }
+  catch (erro) {
+    if (numero === pedidoPrevia) { $("quadro").classList.remove("ocupado"); avisar(""); alertar("erro", "⚠ " + erro.message); }
+    return;
+  }
   if (numero !== pedidoPrevia) return;  // chegou atrasada
   f.cliques = dados.cliques;
   f.corrigidas = dados.corrigidas;
-  $("previa").src = "data:image/jpeg;base64," + dados.imagem;
-  $("previa").hidden = false;
+  f.imagem = "data:image/jpeg;base64," + dados.imagem;
+  $("previa").src = f.imagem;
+  $("quadro").hidden = false;
+  $("quadro").classList.remove("ocupado");
   $("vazio").hidden = true;
-  avisar(f.ignoradas.length ? "Ficou de fora (veículo desconhecido):\n" + f.ignoradas.slice(0, 3).join("\n")
-         : f.linhas.length ? "Confira a lista antes de salvar." : "Digite o título do anúncio.");
+  $("desfazer").disabled = !f.cliques.length;
+  avisar(f.ignoradas.length ? "Ficou de fora (veículo desconhecido):\n" + f.ignoradas.slice(0, 3).join("\n") : "");
   const ignorado = f.ignorado === chave(f);
-  const erro = !ignorado && dados.avisos.length > 0;
-  $("alerta").className = erro ? "erro" : "";
-  $("alerta").textContent = ignorado ? "Avisos ignorados nesta foto."
-    : erro ? "⚠ Confira:\n" + dados.avisos.join("\n")
-    : dados.sem_base.length ? "Não conferido (ainda fora da base): " + dados.sem_base.join(", ")
-    : f.linhas.length ? "✓ Confere com a FIPE." : "";
-  $("corrigir").hidden = $("ignorar").hidden = !erro;
-  $("corrigir").disabled = f.corrigidas.join("\n") === f.linhas.join("\n");
+  if (!f.linhas.length) alertar("info", "Digite o título do anúncio para aparecerem os carros.");
+  else if (ignorado) alertar("info", "Avisos ignorados nesta foto.");
+  else if (dados.avisos.length) alertar("erro", "⚠ Confira antes de salvar:", dados.avisos);
+  else if (dados.sem_base.length) alertar("info", "Não conferido (ainda fora da base): " + dados.sem_base.join(", "));
+  else alertar("certo", "✓ Confere com a FIPE.");
 }
 
 function depois(funcao) {  // espera parar de digitar
@@ -185,60 +366,75 @@ async function ler(f) {
     f.linhas = dados.linhas;
     f.ignoradas = dados.ignoradas;
   } catch (erro) { avisar(erro.message); return; }
-  if (f === fotos[atual]) { $("linhas").value = f.linhas.join("\n"); mostrar(); }
+  if (f === fotos[atual]) { $("linhas").value = f.linhas.join("\n"); desenharLista(); mostrar(); }
 }
 
 // Os textos são guardados na hora, para não se perderem ao trocar de foto.
-$("titulo").oninput = () => { const f = fotos[atual]; if (f) { f.titulo = $("titulo").value; depois(f.lista.trim() ? () => mostrar() : ler); } };
-$("lista").oninput = () => { const f = fotos[atual]; if (f) { f.lista = $("lista").value; depois(ler); } };
-$("linhas").oninput = () => { const f = fotos[atual]; if (f) { f.linhas = linhasDe($("linhas").value); depois(() => mostrar()); } };
-$("motor").onchange = () => fotos.filter(f => f.lista.trim()).forEach(ler);
-$("tirar").onchange = $("limpar").onchange = () => mostrar();
-$("fundo").onchange = () => { localStorage.fundo = $("fundo").value; mostrar(); };
+function editar(campo, depoisDe) {
+  const f = fotos[atual];
+  if (!f) return;
+  f[campo] = campo === "linhas" ? linhasDe($(campo).value) : $(campo).value;
+  f.salva = false;
+  depois(depoisDe(f));
+}
+$("titulo").oninput = () => { contar(); editar("titulo", f => f.lista.trim() ? () => mostrar() : ler); };
+$("titulo").onkeydown = e => { if (e.key === "Enter") e.preventDefault(); };  // título é uma linha só
+$("lista").oninput = () => editar("lista", () => ler);
+$("linhas").oninput = () => editar("linhas", () => () => { desenharLista(); mostrar(); });
 
-$("adicionar").onclick = () => $("arquivos").click();
+const mudouTodas = () => { fotos.forEach(f => { f.salva = false; delete f.imagem; }); desenharLista(); };
+$("motor").onchange = () => fotos.filter(f => f.lista.trim()).forEach(f => { f.salva = false; ler(f); });
+$("tirar").onchange = $("limpar").onchange = () => { mudouTodas(); mostrar(); };
+$("fundo").onchange = () => { localStorage.fundo = $("fundo").value; mudouTodas(); mostrar(); };
+
+$("adicionar").onclick = $("adicionar2").onclick = () => $("arquivos").click();
 $("arquivos").onchange = async () => { await adicionar($("arquivos").files); $("arquivos").value = ""; };
-document.ondragover = e => e.preventDefault();
-document.ondrop = e => { e.preventDefault(); adicionar(e.dataTransfer.files); };
-$("limparLista").onclick = () => { fotos = []; selecionar(null); avisar(""); };
+document.ondragover = e => { e.preventDefault(); document.body.classList.add("arrastando"); };
+document.ondragleave = e => { if (!e.relatedTarget) document.body.classList.remove("arrastando"); };
+document.ondrop = e => { e.preventDefault(); document.body.classList.remove("arrastando"); adicionar(e.dataTransfer.files); };
+document.onpaste = e => {
+  const imagens = [...e.clipboardData.files].filter(a => a.type.startsWith("image/"));
+  if (imagens.length) { e.preventDefault(); adicionar(imagens); }
+};
+$("limparLista").onclick = () => {
+  const faltam = fotos.filter(f => !f.salva).length;
+  if (faltam && !confirm(`Tirar da lista ${fotos.length} foto(s)? ${faltam} ainda não foram salvas.`)) return;
+  fotos.forEach(f => URL.revokeObjectURL(f.miniatura));
+  fotos = [];
+  selecionar(null);
+};
 
-$("varios").onclick = () => {
-  if (!fotos.length) return avisar("Adicione as fotos primeiro.");
-  const caixa = document.createElement("dialog");
-  caixa.innerHTML = '<p>Um título por linha, na ordem das fotos.</p>' +
-    '<textarea rows="12" cols="70" wrap="off"></textarea><p><button>Aplicar</button> <button class="cinza">Cancelar</button></p>';
-  document.body.append(caixa);
-  const [aplicar, cancelar] = caixa.querySelectorAll("button");
-  cancelar.onclick = () => caixa.close();
-  caixa.onclose = () => caixa.remove();
-  aplicar.onclick = async () => {
-    const titulos = linhasDe(caixa.querySelector("textarea").value);
-    if (titulos.length !== fotos.length) return alert(`São ${fotos.length} fotos e ${titulos.length} títulos.`);
-    caixa.close();
-    for (const [i, f] of fotos.entries()) { f.titulo = titulos[i]; f.lista = ""; await ler(f); }
-    selecionar(0);
-  };
-  caixa.showModal();
+$("varios").onclick = () => { $("titulos").value = fotos.map(f => f.titulo).join("\n").trim(); $("erroTitulos").textContent = ""; $("caixaTitulos").showModal(); };
+$("cancelar").onclick = () => $("caixaTitulos").close();
+$("aplicar").onclick = async () => {
+  const titulos = linhasDe($("titulos").value);
+  if (titulos.length !== fotos.length) { $("erroTitulos").textContent = `São ${fotos.length} fotos e ${titulos.length} títulos. Deixe um para cada foto.`; return; }
+  $("caixaTitulos").close();
+  for (const [i, f] of fotos.entries()) { avisar(`Lendo título ${i + 1} de ${fotos.length}...`); f.titulo = titulos[i]; f.lista = ""; f.salva = false; await ler(f); }
+  selecionar(0);
 };
 
 $("previa").onclick = e => {
   if (!$("tirar").checked) return;
   const q = $("previa").getBoundingClientRect();
+  const f = fotos[atual];
+  if (f) f.salva = false;
   mostrar([(e.clientX - q.left) / q.width, (e.clientY - q.top) / q.height]);
 };
-$("desfazer").onclick = () => {
+function desfazer() {
   const f = fotos[atual];
-  if (!f || !f.cliques.length) return avisar("Não há clique para desfazer nesta foto.");
+  if (!f || !f.cliques.length) return;
   f.cliques.pop();
+  f.salva = false;
   mostrar();
+}
+$("desfazer").onclick = desfazer;
+document.onkeydown = e => {
+  if (!e.ctrlKey && !e.metaKey) return;
+  if (e.key === "Enter") { e.preventDefault(); $("salvar").click(); }
+  // Dentro de um campo, Ctrl+Z continua desfazendo o texto.
+  else if (e.key.toLowerCase() === "z" && !/TEXTAREA|INPUT/.test(e.target.tagName)) { e.preventDefault(); desfazer(); }
 };
-$("corrigir").onclick = () => {
-  const f = fotos[atual];
-  f.linhas = f.corrigidas;
-  $("linhas").value = f.linhas.join("\n");
-  mostrar();
-};
-$("ignorar").onclick = () => { fotos[atual].ignorado = chave(fotos[atual]); mostrar(); };
 
 async function listarProntas() {
   const {fundos, arquivos} = await chamar("/api/inicio");
@@ -246,11 +442,11 @@ async function listarProntas() {
     fundos.forEach(n => $("fundo").add(new Option(n)));
     if (fundos.includes(localStorage.fundo)) $("fundo").value = localStorage.fundo;
   }
-  $("prontas").textContent = "";
+  $("prontas").textContent = arquivos.length ? "" : "Nenhuma ainda.";
   for (const nome of arquivos) {
     const link = document.createElement("a");
     link.href = "/pronta/" + encodeURIComponent(nome);
-    link.textContent = nome.slice(11).replace(/_[0-9a-f]{6}\.jpg$/, "");
+    link.textContent = "⬇ " + nome.slice(11).replace(/_[0-9a-f]{6}\.jpg$/, "");
     $("prontas").append(link);
   }
 }
@@ -269,26 +465,32 @@ async function salvar(f) {
 async function salvarFotos(escolhidas) {
   const falhas = [], novos = [];
   let salvas = 0;
+  clearTimeout(espera);
   $("salvar").disabled = $("salvarTodas").disabled = true;
-  for (const f of escolhidas) {
+  for (const [i, f] of escolhidas.entries()) {
     try {
+      avisar(escolhidas.length > 1 ? `Salvando ${i + 1} de ${escolhidas.length}...` : "Salvando...");
       if (!f.linhas.length) throw new Error("sem compatibilidades");
       const {avisos} = await chamar("/api/previa", pedido(f));
       if (avisos.length && f.ignorado !== chave(f)) {
         if (escolhidas.length > 1) throw new Error("há aviso (Corrigir ou Ignorar)");
-        if (!confirm("Há avisos sobre esta lista. Salvar mesmo assim?")) continue;
+        if (!confirm("Há avisos sobre esta lista:\n\n" + avisos.join("\n") + "\n\nSalvar mesmo assim?")) continue;
       }
       novos.push(...await salvar(f));
+      f.salva = true;
       salvas++;
     } catch (erro) { falhas.push(f.nome + ": " + erro.message); }
   }
   $("salvar").disabled = $("salvarTodas").disabled = false;
   await listarProntas().catch(() => {});
-  avisar(`${salvas} foto(s) salva(s).` + (novos.length ? "\nNovo no banco: " + novos.join(", ") : "")
+  // Depois de salvar uma, já passa para a próxima que falta.
+  const proxima = escolhidas.length === 1 && salvas ? fotos.findIndex(f => !f.salva) : -1;
+  if (proxima >= 0) { await selecionar(proxima); $("titulo").focus(); } else desenharLista();
+  avisar((salvas ? `✓ ${salvas} foto(s) salva(s) e baixada(s).` : "") + (novos.length ? "\nNovo no banco: " + novos.join(", ") : "")
          + (falhas.length ? "\nNão salvas:\n" + falhas.join("\n") : ""));
 }
 
-$("salvar").onclick = () => { if (fotos[atual]) salvarFotos([fotos[atual]]); };
+$("salvar").onclick = () => { if (fotos[atual] && !$("salvar").disabled) salvarFotos([fotos[atual]]); };
 $("salvarTodas").onclick = () => salvarFotos([...fotos]);
 
 listarProntas().catch(erro => avisar(erro.message));
@@ -305,8 +507,8 @@ async function verVersao() {
 verVersao();
 setInterval(verVersao, 60000);
 $("atualizar").onclick = () => location.reload();
-// O próprio navegador pergunta antes de sair ou dar F5 com fotos na lista.
-window.onbeforeunload = e => { if (fotos.length) { e.preventDefault(); e.returnValue = ""; } };
+// O navegador pergunta antes de sair ou dar F5 com foto que ainda não foi salva.
+window.onbeforeunload = e => { if (fotos.some(f => !f.salva)) { e.preventDefault(); e.returnValue = ""; } };
 </script>
 </body>
 </html>

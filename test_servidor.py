@@ -86,6 +86,10 @@ class TestPagina(unittest.TestCase):
         codigo, corpo = self.pedir("/pronta/" + urllib.request.quote(arquivo))
         self.assertEqual((codigo, corpo[:2]), (200, b"\xff\xd8"))
 
+    def test_imagens_da_marca(self):
+        self.assertEqual(self.pedir("/marca/logo.png")[0], 200)
+        self.assertEqual(self.pedir("/marca/../senha.txt")[0], 404)
+
     def test_arquivo_que_nao_e_foto(self):
         self.assertEqual(self.pedir("/api/foto", b"ola")[0], 400)
 
