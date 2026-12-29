@@ -5,18 +5,20 @@ from pathlib import Path
 from tkinter import filedialog, messagebox
 
 import customtkinter as ctk
+from tkinterdnd2 import DND_FILES, TkinterDnD
 
 import imagem
 import recorte
 import titulo
 
-TIPOS = [("Fotos", "*.jpg *.jpeg *.png *.webp *.bmp"), ("Todos", "*.*")]
+EXTENSOES = (".jpg", ".jpeg", ".png", ".webp", ".bmp")
+TIPOS = [("Fotos", " ".join(f"*{e}" for e in EXTENSOES)), ("Todos", "*.*")]
 TAMANHO_PREVIA = 560
 SEM_FUNDO = "Branco"
 ARQUIVO_FUNDO = Path(__file__).with_name("fundo_escolhido.txt")
 
 
-class App(ctk.CTk):
+class App(ctk.CTk, TkinterDnD.DnDWrapper):
     def __init__(self):
         super().__init__()
         self.title("Compatibilidade nas fotos - Mercado Livre")
@@ -40,6 +42,9 @@ class App(ctk.CTk):
         self._criar_previa()
         self._criar_edicao()
 
+        self.TkdndVersion = TkinterDnD._require(self)
+        self._aceitar_arrastados(self)
+
     def _criar_lista(self):
         quadro = ctk.CTkFrame(self)
         quadro.grid(row=0, column=0, sticky="ns", padx=10, pady=10)
@@ -54,7 +59,7 @@ class App(ctk.CTk):
 
     def _criar_previa(self):
         self.rotulo_previa = ctk.CTkLabel(
-            self, text="Clique em \"Adicionar fotos\" para começar.")
+            self, text="Arraste as fotos para cá\nou clique em \"Adicionar fotos\".")
         self.rotulo_previa.grid(row=0, column=1, sticky="nsew")
 
     def _criar_edicao(self):
@@ -109,7 +114,32 @@ class App(ctk.CTk):
 
     # ---------- lista de fotos ----------
     def adicionar(self):
-        caminhos = filedialog.askopenfilenames(title="Escolha as fotos", filetypes=TIPOS)
+        self._incluir(filedialog.askopenfilenames(title="Escolha as fotos",
+                                                  filetypes=TIPOS))
+
+    def _aceitar_arrastados(self, componente):
+        # Cada pedaço da janela precisa ser avisado de que aceita arquivos.
+        componente.drop_target_register(DND_FILES)
+        componente.dnd_bind("<<Drop>>", self._soltou)
+        for filho in componente.winfo_children():
+            self._aceitar_arrastados(filho)
+
+    def _soltou(self, evento):
+        fotos, ignorados = [], 0
+        for solto in map(Path, self.tk.splitlist(evento.data)):
+            arquivos = sorted(solto.iterdir()) if solto.is_dir() else [solto]
+            for arquivo in arquivos:
+                if arquivo.is_file() and arquivo.suffix.lower() in EXTENSOES:
+                    fotos.append(str(arquivo))
+                else:
+                    ignorados += 1
+        # Ordem de nome, para bater com "Colar vários títulos".
+        fotos.sort(key=lambda c: Path(c).name.lower())
+        # Só depois de soltar: assim o Explorador do Windows não fica esperando.
+        self.after(10, self._incluir, fotos, ignorados)
+        return evento.action
+
+    def _incluir(self, caminhos, ignorados=0):
         for caminho in caminhos:
             nome = Path(caminho).stem
             linhas = titulo.extrair(nome)
@@ -121,9 +151,14 @@ class App(ctk.CTk):
                 fg_color="transparent", text_color=("black", "white"),
                 command=lambda p=posicao: self.selecionar(p))
             item["botao"].pack(fill="x", pady=1)
+            self._aceitar_arrastados(item["botao"])
             self.itens.append(item)
         if caminhos:
             self.selecionar(len(self.itens) - len(caminhos))
+        if ignorados:
+            messagebox.showinfo(
+                "Arquivos ignorados",
+                f"{ignorados} item(ns) não eram fotos ({', '.join(EXTENSOES)}).")
 
     def limpar(self):
         for item in self.itens:

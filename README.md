@@ -5,7 +5,7 @@ Lê o título do anúncio e escreve as compatibilidades na foto da peça.
 ## Como usar
 
 1. Dê dois cliques em `abrir.bat`.
-2. Clique em **Adicionar fotos** (uma ou várias).
+2. Arraste uma ou várias fotos (ou uma pasta) para a janela, ou clique em **Adicionar fotos**.
 3. Cole o título. A lista e a imagem aparecem na hora.
 4. Corrija a lista se precisar e clique em **Salvar esta foto** ou **Salvar todas**.
 
