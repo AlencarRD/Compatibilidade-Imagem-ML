@@ -26,9 +26,16 @@
   #alerta.erro { color: #ff8a80; }
   #prontas a { display: block; color: #8ab4f8; margin-top: 4px; word-break: break-all; }
   #aviso { white-space: pre-line; min-height: 1.4em; }
+  #novidade { background: #8a5a00; padding: 10px; text-align: center; }
+  #novidade button { margin-left: 10px; }
 </style>
 </head>
 <body>
+<div id="novidade" hidden>
+  Há uma versão nova do programa. <b>Ao atualizar (F5), as fotos que estão na lista serão perdidas:</b>
+  salve antes as que estiver montando.
+  <button id="atualizar">Atualizar agora</button>
+</div>
 <main>
   <section>
     <button class="cheio" id="adicionar">Adicionar fotos</button>
@@ -285,6 +292,21 @@ $("salvar").onclick = () => { if (fotos[atual]) salvarFotos([fotos[atual]]); };
 $("salvarTodas").onclick = () => salvarFotos([...fotos]);
 
 listarProntas().catch(erro => avisar(erro.message));
+
+// Versão nova no computador principal: avisa, sem atualizar sozinho.
+let versao = null;
+async function verVersao() {
+  try {
+    const dados = await chamar("/api/versao");
+    if (versao === null) versao = dados.versao;
+    else if (dados.versao !== versao) $("novidade").hidden = false;
+  } catch {}  // computador principal desligado ou reiniciando: tenta depois
+}
+verVersao();
+setInterval(verVersao, 60000);
+$("atualizar").onclick = () => location.reload();
+// O próprio navegador pergunta antes de sair ou dar F5 com fotos na lista.
+window.onbeforeunload = e => { if (fotos.length) { e.preventDefault(); e.returnValue = ""; } };
 </script>
 </body>
 </html>

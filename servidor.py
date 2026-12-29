@@ -4,6 +4,7 @@ Sem o arquivo senha.txt a página só abre neste computador. Com ele, abre para 
 rede interna e pede a senha. Abra com o arquivo abrir_pagina.bat.
 """
 import base64
+import hashlib
 import hmac
 import io
 import ipaddress
@@ -15,6 +16,7 @@ import threading
 import time
 import uuid
 from datetime import date, datetime, timedelta
+from functools import lru_cache
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import quote, unquote
@@ -42,6 +44,21 @@ FORMATOS = {"JPEG": ".jpg", "PNG": ".png", "WEBP": ".webp", "BMP": ".bmp"}
 SEM_FUNDO = "Branco"
 
 _trabalho = threading.Lock()  # uma imagem por vez
+
+
+@lru_cache(maxsize=1)
+def publicada():
+    """(página, versão) como estavam quando o servidor ligou.
+
+    Assim uma alteração nos arquivos só chega aos outros ao reiniciar, e a página
+    deles percebe pela versão que há novidade.
+    """
+    pagina = PAGINA.read_bytes()
+    marca = hashlib.sha256(pagina)
+    for arquivo in sorted(PASTA.glob("*.py")):
+        if not arquivo.name.startswith("test_"):
+            marca.update(arquivo.read_bytes())
+    return pagina, marca.hexdigest()[:12]
 
 
 class Recusado(Exception):
@@ -168,6 +185,8 @@ class Atendente(BaseHTTPRequestHandler):
     def log_message(self, formato, *args):
         # Sem janela (pythonw) não há onde escrever: vai para um arquivo.
         # Anota hora, computador, pedido e resposta. Nunca a senha.
+        if "/api/versao" in str(args[:1]):
+            return
         try:
             with ACESSOS.open("a", encoding="utf-8") as arquivo:
                 arquivo.write(f"{datetime.now():%d/%m %H:%M:%S} {self.client_address[0]} "
@@ -216,10 +235,12 @@ class Atendente(BaseHTTPRequestHandler):
         if not self._liberado():
             return
         if self.path == "/":
-            self._responder(200, PAGINA.read_bytes(), "text/html; charset=utf-8")
+            self._responder(200, publicada()[0], "text/html; charset=utf-8")
         elif self.path == "/api/inicio":
             self._responder(200, {"fundos": [*imagem.listar_fundos(), SEM_FUNDO],
                                   **prontas()})
+        elif self.path == "/api/versao":
+            self._responder(200, {"versao": publicada()[1]})
         elif self.path.startswith("/pronta/"):
             nome = unquote(self.path[len("/pronta/"):])
             arquivo = next((a for a in PRONTAS.glob("*.jpg") if a.name == nome), None)
@@ -301,6 +322,7 @@ def main():
                 logging.exception("Falha na limpeza")
             time.sleep(3600)
 
+    publicada()  # guarda a versão que está indo ao ar
     threading.Thread(target=faxina, daemon=True).start()
     threading.Thread(target=completar_base, daemon=True).start()
     threading.Thread(target=recorte.preparar, daemon=True).start()
