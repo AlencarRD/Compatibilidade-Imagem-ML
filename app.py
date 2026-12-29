@@ -9,6 +9,7 @@ import customtkinter as ctk
 from tkinterdnd2 import DND_FILES, TkinterDnD
 
 import banco
+import conferir
 import imagem
 import lista
 import recorte
@@ -17,7 +18,7 @@ import titulo
 
 EXTENSOES = (".jpg", ".jpeg", ".png", ".webp", ".bmp")
 TIPOS = [("Fotos", " ".join(f"*{e}" for e in EXTENSOES)), ("Todos", "*.*")]
-TAMANHO_PREVIA = 560
+TAMANHO_PREVIA = 520
 SEM_FUNDO = "Branco"
 ARQUIVO_FUNDO = Path(__file__).with_name("fundo_escolhido.txt")
 
@@ -48,6 +49,7 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper):
         self._criar_lista()
         self._criar_previa()
         self._criar_edicao()
+        self._criar_alerta()
 
         self.TkdndVersion = TkinterDnD._require(self)
         self._aceitar_arrastados(self)
@@ -56,7 +58,7 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper):
 
     def _criar_lista(self):
         quadro = ctk.CTkFrame(self)
-        quadro.grid(row=0, column=0, sticky="ns", padx=10, pady=10)
+        quadro.grid(row=0, column=0, rowspan=2, sticky="ns", padx=10, pady=10)
         ctk.CTkButton(quadro, text="Adicionar fotos",
                       command=self.adicionar).pack(padx=10, pady=(10, 5))
         ctk.CTkButton(quadro, text="Colar vários títulos",
@@ -73,6 +75,68 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper):
             self, text="Arraste as fotos para cá\nou clique em \"Adicionar fotos\".")
         self.rotulo_previa.grid(row=0, column=1, sticky="nsew")
         self.rotulo_previa.bind("<Button-1>", self._clicou_previa)
+
+    def _criar_alerta(self):
+        """Faixa embaixo da imagem com o que não bateu com a FIPE."""
+        self.alerta = ctk.CTkFrame(self, fg_color="transparent")
+        self.alerta.grid(row=1, column=1, sticky="ew", pady=(0, 10))
+        self.texto_alerta = ctk.CTkLabel(self.alerta, text="", wraplength=520, justify="left")
+        self.texto_alerta.pack()
+        self.botoes_alerta = ctk.CTkFrame(self.alerta, fg_color="transparent")
+        self.botao_corrigir = ctk.CTkButton(self.botoes_alerta, text="Corrigir",
+                                            command=self.corrigir)
+        self.botao_corrigir.pack(side="left", padx=5)
+        ctk.CTkButton(self.botoes_alerta, text="Ignorar", fg_color="gray40",
+                      command=self.ignorar).pack(side="left", padx=5)
+
+    def _pendencias(self, item):
+        """Avisos da FIPE que ainda não foram corrigidos nem ignorados."""
+        if item.get("ignorado") == item["linhas"]:
+            return []
+        return conferir.conferir(item["linhas"])[0]
+
+    def _atualizar_alerta(self):
+        if self.atual is None:
+            self.texto_alerta.configure(text="")
+            self.botoes_alerta.pack_forget()
+            return
+        item = self.itens[self.atual]
+        avisos, corrigidas, sem_base = conferir.conferir(item["linhas"])
+        if item.get("ignorado") == item["linhas"]:
+            texto, avisos = "Avisos da FIPE ignorados nesta foto.", []
+        elif avisos:
+            texto = "⚠ Confira:\n" + "\n".join(avisos[:3])
+            if len(avisos) > 3:
+                texto += f"\n... e mais {len(avisos) - 3}."
+        elif sem_base:
+            texto = f"Não conferido (marca fora da base): {', '.join(sem_base)}"
+        else:
+            texto = "✓ Carros e anos conferem com a FIPE." if item["linhas"] else ""
+        self.texto_alerta.configure(
+            text=texto, text_color=("#b00020", "#ff8a80") if avisos else ("gray25", "gray75"))
+        if avisos:
+            self.botao_corrigir.configure(
+                state="normal" if corrigidas != item["linhas"] else "disabled")
+            self.botoes_alerta.pack(pady=(4, 0))
+        else:
+            self.botoes_alerta.pack_forget()
+
+    def corrigir(self):
+        self._aplicar_pendente()
+        if self.atual is None:
+            return
+        item = self.itens[self.atual]
+        item["linhas"] = conferir.conferir(item["linhas"])[1]
+        self._preencher(self.caixa_linhas, "\n".join(item["linhas"]))
+        self._mostrar()
+
+    def ignorar(self):
+        self._aplicar_pendente()
+        if self.atual is None:
+            return
+        item = self.itens[self.atual]
+        item["ignorado"] = list(item["linhas"])
+        self._atualizar_alerta()
 
     def _preparar_recorte(self):
         def trabalho():
@@ -94,7 +158,7 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper):
 
     def _criar_edicao(self):
         quadro = ctk.CTkFrame(self, width=340)
-        quadro.grid(row=0, column=2, sticky="ns", padx=10, pady=10)
+        quadro.grid(row=0, column=2, rowspan=2, sticky="ns", padx=10, pady=10)
 
         ctk.CTkLabel(quadro, text="Fundo (vale para todas as fotos)").pack(
             anchor="w", padx=10, pady=(10, 2))
@@ -239,6 +303,7 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper):
         self.caixa_linhas.delete("1.0", "end")
         self.aviso.configure(text="")
         self._sem_previa("Lista vazia. Arraste as fotos para cá.")
+        self._atualizar_alerta()
 
     def selecionar(self, posicao):
         self._aplicar_pendente()
@@ -420,6 +485,7 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper):
     def _mostrar(self):
         item = self.itens[self.atual]
         caminho = item["caminho"]
+        self._atualizar_alerta()
         if self.tirar_fundo.get() and recorte.pronta(caminho) is None:
             if caminho in self._erros:
                 self.aviso.configure(
@@ -513,6 +579,11 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper):
         if not item["linhas"]:
             messagebox.showwarning("Falta a lista", "Não há compatibilidades nesta foto.")
             return
+        if self._pendencias(item) and not messagebox.askyesno(
+                "Há aviso da FIPE",
+                "Esta lista não bate com a FIPE (veja embaixo da imagem).\n"
+                "Salvar mesmo assim?"):
+            return
         self._aprendidos = []
         try:
             destino = self._salvar(item)
@@ -534,6 +605,9 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper):
             nome = Path(item["caminho"]).name
             if not item["linhas"]:
                 falhas.append(f"{nome}: sem compatibilidades")
+                continue
+            if self._pendencias(item):
+                falhas.append(f"{nome}: aviso da FIPE (Corrigir ou Ignorar)")
                 continue
             try:
                 self._salvar(item)

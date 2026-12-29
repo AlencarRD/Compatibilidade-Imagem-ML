@@ -14,6 +14,7 @@ BASE = "https://parallelum.com.br/fipe/api/v2/cars"
 PASTA = Path(__file__).parent
 GUARDADOS = PASTA / ".cache" / "fipe"
 SAIDA = PASTA / "carros_fipe.csv"
+COMPLETAS = PASTA / "carros_fipe_completas.txt"
 
 # Em ordem de prioridade: se o limite do dia acabar, as primeiras já estão salvas.
 MARCAS = ["Jeep", "VW - VolksWagen", "Fiat", "Renault", "GM - Chevrolet",
@@ -61,7 +62,7 @@ def linhas_do_ano(marca, ano, modelos):
 
 def baixar():
     GUARDADOS.mkdir(parents=True, exist_ok=True)
-    linhas, completo = set(), True
+    linhas, completas, completo = set(), [], True
     try:
         codigos = {m["name"]: m["code"] for m in pedir("/brands")}
         for nome in MARCAS:
@@ -69,6 +70,7 @@ def baixar():
             for ano in pedir(f"/brands/{codigos[nome]}/years"):
                 modelos = pedir(f"/brands/{codigos[nome]}/years/{ano['code']}/models")
                 linhas.update(linhas_do_ano(marca, ano, modelos))
+            completas.append(marca)
             print(marca, "ok", flush=True)
     except LimiteDoDia:
         completo = False
@@ -77,6 +79,7 @@ def baixar():
         escritor = csv.writer(f, delimiter=";")
         escritor.writerow(["marca", "versao", "ano", "combustivel"])
         escritor.writerows(sorted(linhas))
+    COMPLETAS.write_text("".join(f"{m}\n" for m in completas), encoding="utf-8")
     print(f"{len(linhas)} linhas em {SAIDA.name}; completo: {completo}")
 
 
