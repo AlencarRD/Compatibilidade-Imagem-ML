@@ -18,6 +18,14 @@ de `17/21`, porque o Windows não aceita barra), a lista sai sozinha. Ou use
 
 Use a imagem pronta como segunda foto do anúncio, deixando a capa limpa.
 
+## Fundos
+
+Escolha o fundo no alto da coluna da direita. Para acrescentar outro, coloque uma
+imagem quadrada na pasta `fundos` e abra o programa de novo. Se ela tiver logo no
+topo, escreva "com logo" no nome do arquivo.
+
+A foto só fica sobre o fundo sem moldura se já estiver recortada (PNG transparente).
+
 ## Veículo não reconhecido
 
 Abra `veiculos.csv` no Bloco de Notas e acrescente uma linha:

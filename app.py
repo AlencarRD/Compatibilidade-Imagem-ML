@@ -10,6 +10,8 @@ import titulo
 
 TIPOS = [("Fotos", "*.jpg *.jpeg *.png *.webp *.bmp"), ("Todos", "*.*")]
 TAMANHO_PREVIA = 560
+SEM_FUNDO = "Branco"
+ARQUIVO_FUNDO = Path(__file__).with_name("fundo_escolhido.txt")
 
 
 class App(ctk.CTk):
@@ -24,6 +26,8 @@ class App(ctk.CTk):
         self._espera = None
         self._previa = None
         self._ultima_pasta = None
+        self.fundos = imagem.listar_fundos()
+        self.fundo = ctk.StringVar(value=self._fundo_salvo())
 
         self.grid_columnconfigure(1, weight=1)
         self.grid_rowconfigure(0, weight=1)
@@ -52,6 +56,12 @@ class App(ctk.CTk):
         quadro = ctk.CTkFrame(self, width=340)
         quadro.grid(row=0, column=2, sticky="ns", padx=10, pady=10)
 
+        ctk.CTkLabel(quadro, text="Fundo (vale para todas as fotos)").pack(
+            anchor="w", padx=10, pady=(10, 2))
+        ctk.CTkOptionMenu(quadro, variable=self.fundo, width=320,
+                          values=[*self.fundos, SEM_FUNDO],
+                          command=self._trocar_fundo).pack(padx=10)
+
         ctk.CTkLabel(quadro, text="Título do anúncio").pack(
             anchor="w", padx=10, pady=(10, 2))
         self.caixa_titulo = ctk.CTkTextbox(quadro, width=320, height=80, wrap="word")
@@ -73,6 +83,19 @@ class App(ctk.CTk):
             fill="x", padx=10, pady=5)
         ctk.CTkButton(quadro, text="Abrir pasta das prontas", fg_color="gray40",
                       command=self.abrir_pasta).pack(fill="x", padx=10, pady=5)
+
+    # ---------- fundo ----------
+    def _fundo_salvo(self):
+        if ARQUIVO_FUNDO.exists():
+            nome = ARQUIVO_FUNDO.read_text(encoding="utf-8").strip()
+            if nome == SEM_FUNDO or nome in self.fundos:
+                return nome
+        return next(iter(self.fundos), SEM_FUNDO)
+
+    def _trocar_fundo(self, nome):
+        ARQUIVO_FUNDO.write_text(nome, encoding="utf-8")
+        if self.atual is not None:
+            self._mostrar()
 
     # ---------- lista de fotos ----------
     def adicionar(self):
@@ -178,7 +201,8 @@ class App(ctk.CTk):
         self._mostrar()
 
     def _montar(self, item):
-        return imagem.montar(imagem.abrir_foto(item["caminho"]), item["linhas"])
+        return imagem.montar(imagem.abrir_foto(item["caminho"]), item["linhas"],
+                             self.fundos.get(self.fundo.get()))
 
     def _mostrar(self):
         item = self.itens[self.atual]

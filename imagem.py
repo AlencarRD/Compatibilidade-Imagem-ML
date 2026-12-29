@@ -9,6 +9,10 @@ AZUL = (11, 135, 254)
 PRETO = (0, 0, 0)
 
 AREA_FOTO = (30, 30, 1170, 595)
+AREA_FOTO_COM_LOGO = (60, 185, 1170, 600)  # deixa o logo livre no topo
+
+# Toda imagem colocada na pasta "fundos" aparece como opção no programa.
+PASTA_FUNDOS = Path(__file__).with_name("fundos")
 FAIXA_TITULO = (0, 618, TAMANHO, 786)
 FAIXA_LISTA = (0, 813, TAMANHO, 1163)
 
@@ -27,21 +31,32 @@ def _fonte(tamanho):
     return ImageFont.load_default(tamanho)
 
 
+def listar_fundos():
+    """Devolve {nome: caminho} das imagens da pasta "fundos"."""
+    if not PASTA_FUNDOS.is_dir():
+        return {}
+    return {c.stem: c for c in sorted(PASTA_FUNDOS.iterdir())
+            if c.suffix.lower() in (".jpg", ".jpeg", ".png", ".webp")}
+
+
 def abrir_foto(caminho):
-    """Abre a foto, endireita fotos de celular e tira fundo transparente."""
-    foto = ImageOps.exif_transpose(Image.open(caminho)).convert("RGBA")
-    fundo = Image.new("RGBA", foto.size, "white")
-    return Image.alpha_composite(fundo, foto).convert("RGB")
+    """Abre a foto, endireita fotos de celular e mantém a transparência."""
+    return ImageOps.exif_transpose(Image.open(caminho)).convert("RGBA")
 
 
-def cortar_bordas_brancas(foto, margem=15):
-    """Se o fundo já é branco, corta a sobra para a peça aparecer maior."""
+def cortar_sobras(foto, margem=15):
+    """Corta a sobra transparente ou branca para a peça aparecer maior."""
     largura, altura = foto.size
-    cantos = [(0, 0), (largura - 1, 0), (0, altura - 1), (largura - 1, altura - 1)]
-    if any(min(foto.getpixel(c)) < 240 for c in cantos):
-        return foto
-    diferenca = ImageChops.difference(foto, Image.new("RGB", foto.size, "white"))
-    caixa = diferenca.convert("L").point(lambda v: 255 if v > 18 else 0).getbbox()
+    alfa = foto.getchannel("A")
+    if alfa.getextrema()[0] < 255:
+        caixa = alfa.point(lambda v: 255 if v > 18 else 0).getbbox()
+    else:
+        cantos = [(0, 0), (largura - 1, 0), (0, altura - 1), (largura - 1, altura - 1)]
+        if any(min(foto.getpixel(c)[:3]) < 240 for c in cantos):
+            return foto
+        cores = foto.convert("RGB")
+        diferenca = ImageChops.difference(cores, Image.new("RGB", foto.size, "white"))
+        caixa = diferenca.convert("L").point(lambda v: 255 if v > 18 else 0).getbbox()
     if not caixa:
         return foto
     return foto.crop((
@@ -74,15 +89,22 @@ def _ajustar_lista(linhas, largura, altura):
     raise ValueError("A lista é grande demais para caber na imagem.")
 
 
-def montar(foto, linhas):
-    """Recebe a foto (já aberta) e as linhas; devolve a imagem pronta."""
-    tela = Image.new("RGB", (TAMANHO, TAMANHO), "white")
-
-    x1, y1, x2, y2 = AREA_FOTO
-    peca = ImageOps.contain(cortar_bordas_brancas(foto), (x2 - x1, y2 - y1),
+def montar(foto, linhas, fundo=None):
+    """Recebe a foto (já aberta), as linhas e o fundo; devolve a imagem pronta."""
+    area = AREA_FOTO
+    if fundo:
+        tela = ImageOps.fit(Image.open(fundo).convert("RGB"), (TAMANHO, TAMANHO),
                             Image.LANCZOS)
+        nome = Path(fundo).stem.lower()
+        if "com logo" in nome:
+            area = AREA_FOTO_COM_LOGO
+    else:
+        tela = Image.new("RGB", (TAMANHO, TAMANHO), "white")
+
+    x1, y1, x2, y2 = area
+    peca = ImageOps.contain(cortar_sobras(foto), (x2 - x1, y2 - y1), Image.LANCZOS)
     tela.paste(peca, (x1 + (x2 - x1 - peca.width) // 2,
-                      y1 + (y2 - y1 - peca.height) // 2))
+                      y1 + (y2 - y1 - peca.height) // 2), peca)
 
     desenho = ImageDraw.Draw(tela)
     desenho.rectangle(FAIXA_TITULO, fill=VERMELHO)
