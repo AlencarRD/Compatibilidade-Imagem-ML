@@ -1,6 +1,7 @@
 """Tira o fundo da foto e deixa só a peça (rembg, roda no próprio computador).
 
-Ele só apaga o que está em volta: a peça não é redesenhada.
+Ele só apaga o que está em volta: a peça não é redesenhada. Em foto de fundo
+branco, as partes que o modelo deixa apagadas são recuperadas pela cor.
 """
 import os
 import threading
@@ -39,6 +40,57 @@ def pronta(caminho):
     return _prontas.get(caminho)
 
 
+# Em foto de fundo branco, a peça é separada do fundo pela borda nítida.
+ESCURO = 215  # 0 = preto, 255 = branco; acima disso é tratado como fundo
+BORDA = 6  # mudança de tom por ponto; sombra esfumada fica bem abaixo disso
+
+
+def _fundo_branco(foto):
+    """A maior parte da moldura da foto é branca?"""
+    import numpy as np
+
+    cinza = np.asarray(foto.convert("L"))
+    moldura = np.concatenate([cinza[0], cinza[-1], cinza[:, 0], cinza[:, -1]])
+    return (moldura > 240).mean() > 0.9
+
+
+def recuperar(foto, recortada):
+    """Devolve à peça as partes que o recortador deixou apagadas.
+
+    Só age em foto de fundo branco, e nunca apaga nada: apenas torna sólido o que
+    está dentro das bordas e ligado ao que o recortador já reconheceu como peça.
+    """
+    import numpy as np
+    from PIL import Image
+    from scipy import ndimage
+
+    if not _fundo_branco(foto):
+        return recortada
+    alfa = np.array(recortada.getchannel("A"))
+    cinza = np.asarray(foto.convert("L"), dtype=float)
+    # O fundo é o que se alcança pela moldura sem atravessar uma borda nítida.
+    # Assim a sombra no chão, que se desfaz aos poucos, continua sendo fundo.
+    lisos, _ = ndimage.label(np.hypot(*np.gradient(cinza)) < BORDA)
+    moldura = np.unique(np.concatenate(
+        [lisos[0], lisos[-1], lisos[:, 0], lisos[:, -1]]))
+    fundo = np.isin(lisos, moldura[moldura > 0])
+    dentro = ~fundo & (cinza < ESCURO)
+    rotulos, _ = ndimage.label(ndimage.binary_opening(dentro, iterations=2))
+    da_peca = np.unique(rotulos[alfa > 200])
+    voltar = np.isin(rotulos, da_peca[da_peca > 0])
+    # A abertura come 2 pontos da borda: devolve, sem passar do que é peça.
+    voltar = ndimage.binary_dilation(voltar, iterations=2) & dentro
+    if not voltar.any():
+        return recortada
+    # Usa as cores da foto original: o recortador escurece o que deixa transparente.
+    cores = np.array(foto.convert("RGB"))
+    resto = np.array(recortada.convert("RGB"))
+    cores = np.where(voltar[..., None], cores, resto)
+    nova = Image.fromarray(cores).convert("RGBA")
+    nova.putalpha(Image.fromarray(np.where(voltar, 255, alfa).astype("uint8")))
+    return nova
+
+
 def recortar(caminho):
     """Abre a foto e devolve só a peça, com o resto transparente."""
     with _trava:
@@ -49,6 +101,6 @@ def recortar(caminho):
                 sessao = _carregar()
                 from rembg import remove
 
-                foto = remove(foto, session=sessao).convert("RGBA")
+                foto = recuperar(foto, remove(foto, session=sessao).convert("RGBA"))
             _prontas[caminho] = foto
         return _prontas[caminho]
