@@ -24,7 +24,14 @@ Escolha o fundo no alto da coluna da direita. Para acrescentar outro, coloque um
 imagem quadrada na pasta `fundos` e abra o programa de novo. Se ela tiver logo no
 topo, escreva "com logo" no nome do arquivo.
 
-A foto só fica sobre o fundo sem moldura se já estiver recortada (PNG transparente).
+## Tirar o fundo da peça
+
+A opção **Tirar o fundo da foto** já vem marcada. O recorte é feito no seu
+computador (rembg), sem enviar as fotos para a internet. A primeira foto demora
+mais. Use a foto original da peça, sem a moldura da loja, e confira o resultado.
+
+Na primeira vez em um computador, o `abrir.bat` instala o necessário (cerca de
+350 MB, precisa de internet e de Python instalado).
 
 ## Veículo não reconhecido
 
@@ -38,5 +45,6 @@ Abra `veiculos.csv` no Bloco de Notas e acrescente uma linha:
 | `app.py` | a janela do programa |
 | `titulo.py` | lê o título |
 | `imagem.py` | desenha a imagem (cores, faixas e letra) |
+| `recorte.py` | tira o fundo da peça |
 | `veiculos.csv` | lista de veículos |
 | `test_titulo.py` | testes da leitura de títulos |

@@ -1,4 +1,5 @@
 @echo off
 cd /d "%~dp0"
-python -c "import PIL, customtkinter" 2>nul || python -m pip install -r requirements.txt
-start "" pythonw app.py
+if not exist ".venv\Scripts\pythonw.exe" call instalar.bat
+if not exist ".venv\Scripts\pythonw.exe" exit /b 1
+start "" ".venv\Scripts\pythonw.exe" app.py

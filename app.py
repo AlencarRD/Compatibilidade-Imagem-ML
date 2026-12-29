@@ -1,11 +1,13 @@
 """Janela do programa. Abra com o arquivo abrir.bat."""
 import os
+import threading
 from pathlib import Path
 from tkinter import filedialog, messagebox
 
 import customtkinter as ctk
 
 import imagem
+import recorte
 import titulo
 
 TIPOS = [("Fotos", "*.jpg *.jpeg *.png *.webp *.bmp"), ("Todos", "*.*")]
@@ -28,6 +30,9 @@ class App(ctk.CTk):
         self._ultima_pasta = None
         self.fundos = imagem.listar_fundos()
         self.fundo = ctk.StringVar(value=self._fundo_salvo())
+        self.tirar_fundo = ctk.BooleanVar(value=True)
+        self._recortando = set()  # fotos sendo recortadas agora
+        self._erros = {}  # foto -> motivo de não ter recortado
 
         self.grid_columnconfigure(1, weight=1)
         self.grid_rowconfigure(0, weight=1)
@@ -61,6 +66,8 @@ class App(ctk.CTk):
         ctk.CTkOptionMenu(quadro, variable=self.fundo, width=320,
                           values=[*self.fundos, SEM_FUNDO],
                           command=self._trocar_fundo).pack(padx=10)
+        ctk.CTkCheckBox(quadro, text="Tirar o fundo da foto", variable=self.tirar_fundo,
+                        command=self._redesenhar).pack(anchor="w", padx=10, pady=(10, 0))
 
         ctk.CTkLabel(quadro, text="Título do anúncio").pack(
             anchor="w", padx=10, pady=(10, 2))
@@ -94,6 +101,9 @@ class App(ctk.CTk):
 
     def _trocar_fundo(self, nome):
         ARQUIVO_FUNDO.write_text(nome, encoding="utf-8")
+        self._redesenhar()
+
+    def _redesenhar(self):
         if self.atual is not None:
             self._mostrar()
 
@@ -201,11 +211,49 @@ class App(ctk.CTk):
         self._mostrar()
 
     def _montar(self, item):
-        return imagem.montar(imagem.abrir_foto(item["caminho"]), item["linhas"],
-                             self.fundos.get(self.fundo.get()))
+        caminho = item["caminho"]
+        if self.tirar_fundo.get():
+            foto = recorte.recortar(caminho)
+        else:
+            foto = imagem.abrir_foto(caminho)
+        return imagem.montar(foto, item["linhas"], self.fundos.get(self.fundo.get()))
+
+    def _recortar_em_segundo_plano(self, caminho):
+        # O recorte demora alguns segundos: roda à parte para a janela não travar.
+        if caminho not in self._recortando:
+            self._recortando.add(caminho)
+
+            def trabalho():
+                try:
+                    recorte.recortar(caminho)
+                except Exception as erro:  # qualquer falha vira aviso na tela
+                    self._erros[caminho] = str(erro)
+
+            tarefa = threading.Thread(target=trabalho, daemon=True)
+            tarefa.start()
+            self._esperar_recorte(tarefa, caminho)
+
+    def _esperar_recorte(self, tarefa, caminho):
+        if tarefa.is_alive():
+            self.after(200, self._esperar_recorte, tarefa, caminho)
+            return
+        self._recortando.discard(caminho)
+        if self.atual is not None and self.itens[self.atual]["caminho"] == caminho:
+            self._mostrar()
 
     def _mostrar(self):
         item = self.itens[self.atual]
+        caminho = item["caminho"]
+        if self.tirar_fundo.get() and recorte.pronta(caminho) is None:
+            if caminho in self._erros:
+                self.aviso.configure(
+                    text=f"Não consegui tirar o fundo: {self._erros[caminho]}")
+            else:
+                self._previa = None
+                self.rotulo_previa.configure(image=None, text="Tirando o fundo...")
+                self.aviso.configure(text="Aguarde alguns segundos.")
+                self._recortar_em_segundo_plano(caminho)
+            return
         try:
             pronta = self._montar(item)
         except (OSError, ValueError) as erro:
@@ -241,7 +289,7 @@ class App(ctk.CTk):
             return
         try:
             destino = self._salvar(item)
-        except (OSError, ValueError) as erro:
+        except Exception as erro:
             messagebox.showerror("Erro ao salvar", str(erro))
             return
         self.aviso.configure(text=f"Salva: {destino.name}")
@@ -249,7 +297,9 @@ class App(ctk.CTk):
     def salvar_todas(self):
         self._aplicar_pendente()
         salvas, falhas = 0, []
-        for item in self.itens:
+        for numero, item in enumerate(self.itens, 1):
+            self.aviso.configure(text=f"Salvando {numero} de {len(self.itens)}...")
+            self.update_idletasks()
             nome = Path(item["caminho"]).name
             if not item["linhas"]:
                 falhas.append(f"{nome}: sem compatibilidades")
@@ -257,7 +307,7 @@ class App(ctk.CTk):
             try:
                 self._salvar(item)
                 salvas += 1
-            except (OSError, ValueError) as erro:
+            except Exception as erro:
                 falhas.append(f"{nome}: {erro}")
         texto = f"{salvas} foto(s) salva(s)."
         if falhas:
