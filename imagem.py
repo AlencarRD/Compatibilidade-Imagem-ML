@@ -8,13 +8,18 @@ VERMELHO = (241, 79, 72)
 AZUL = (11, 135, 254)
 PRETO = (0, 0, 0)
 
-AREA_FOTO = (30, 30, 1170, 595)
+AREA_FOTO = (30, 30, 1170, 595)  # a base real depende das faixas
 AREA_FOTO_COM_LOGO = (60, 185, 1170, 600)  # deixa o logo livre no topo
 
 # Toda imagem colocada na pasta "fundos" aparece como opção no programa.
 PASTA_FUNDOS = Path(__file__).with_name("fundos")
-FAIXA_TITULO = (0, 618, TAMANHO, 786)
-FAIXA_LISTA = (0, 813, TAMANHO, 1163)
+# As faixas abraçam o texto: a de baixo termina sempre no mesmo lugar e as duas
+# sobem conforme a lista cresce. O espaço que sobra fica para a peça.
+BASE_DAS_FAIXAS = 1163
+ALTURA_MAXIMA_DA_LISTA = 400  # só o texto; passando disso, a letra diminui
+FOLGA_DA_LISTA = 30  # acima e abaixo do texto
+ENTRE_FAIXAS = 24
+TITULO = "COMPATIBILIDADE"
 
 # Se você colocar um arquivo "fonte.ttf" na pasta do programa, ele é usado.
 FONTES = [
@@ -64,10 +69,25 @@ def caixa_util(foto, margem=15):
             min(caixa[2] + margem, largura), min(caixa[3] + margem, altura))
 
 
-def _encaixe(foto, fundo):
+def _faixas(linhas):
+    """Devolve (faixa do título, faixa da lista, letra do título, colunas)."""
+    colunas = _ajustar_lista(linhas, ALTURA_MAXIMA_DA_LISTA) if linhas else []
+    texto = max((c[1][4] for c in colunas), default=66)
+    topo_lista = BASE_DAS_FAIXAS - texto - 2 * FOLGA_DA_LISTA
+    # Lista curta: título grande. Lista longa: título menor, para sobrar espaço.
+    letra = 104 if texto <= 160 else 92 if texto <= 280 else 80
+    while _fonte(letra).getlength(TITULO) > TAMANHO - 130:
+        letra -= 2
+    base_titulo = topo_lista - ENTRE_FAIXAS
+    faixa_titulo = (0, base_titulo - int(letra * 1.4), TAMANHO, base_titulo)
+    return faixa_titulo, (0, topo_lista, TAMANHO, BASE_DAS_FAIXAS), letra, colunas
+
+
+def _encaixe(foto, fundo, linhas=()):
     """Devolve (recorte da foto, x, y, largura, altura) de onde a peça é desenhada."""
     com_logo = fundo and "com logo" in Path(fundo).stem.lower()
-    x1, y1, x2, y2 = AREA_FOTO_COM_LOGO if com_logo else AREA_FOTO
+    x1, y1, x2, _ = AREA_FOTO_COM_LOGO if com_logo else AREA_FOTO
+    y2 = _faixas(linhas)[0][1] - 20  # logo acima da faixa do título
     caixa = caixa_util(foto)
     largura, altura = caixa[2] - caixa[0], caixa[3] - caixa[1]
     escala = min((x2 - x1) / largura, (y2 - y1) / altura)
@@ -75,9 +95,9 @@ def _encaixe(foto, fundo):
     return caixa, x1 + (x2 - x1 - w) // 2, y1 + (y2 - y1 - h) // 2, w, h
 
 
-def ponto_na_foto(foto, fundo, x, y):
+def ponto_na_foto(foto, fundo, x, y, linhas=()):
     """Converte um ponto da imagem pronta em ponto da foto (None se for fora)."""
-    caixa, px, py, w, h = _encaixe(foto, fundo)
+    caixa, px, py, w, h = _encaixe(foto, fundo, linhas)
     if not (px <= x < px + w and py <= y < py + h):
         return None
     return (int(caixa[0] + (x - px) * (caixa[2] - caixa[0]) / w),
@@ -141,33 +161,26 @@ def montar(foto, linhas, fundo=None):
     else:
         tela = Image.new("RGB", (TAMANHO, TAMANHO), "white")
 
-    caixa, x, y, w, h = _encaixe(foto, fundo)
+    caixa, x, y, w, h = _encaixe(foto, fundo, linhas)
     peca = foto.crop(caixa).resize((w, h), Image.LANCZOS)
     tela.paste(peca, (x, y), peca)
 
+    faixa_titulo, faixa_lista, letra, colunas = _faixas(linhas)
     desenho = ImageDraw.Draw(tela)
-    desenho.rectangle(FAIXA_TITULO, fill=VERMELHO)
-    desenho.rectangle(FAIXA_LISTA, fill=AZUL)
+    desenho.rectangle(faixa_titulo, fill=VERMELHO)
+    desenho.rectangle(faixa_lista, fill=AZUL)
+    desenho.text((TAMANHO // 2, (faixa_titulo[1] + faixa_titulo[3]) // 2), TITULO,
+                 font=_fonte(letra), fill=PRETO, anchor="mm")
 
-    titulo = "COMPATIBILIDADE"
-    tamanho = 110
-    while _fonte(tamanho).getlength(titulo) > TAMANHO - 130:
-        tamanho -= 2
-    centro_titulo = (FAIXA_TITULO[1] + FAIXA_TITULO[3]) // 2
-    desenho.text((TAMANHO // 2, centro_titulo), titulo, font=_fonte(tamanho),
-                 fill=PRETO, anchor="mm")
-
-    if linhas:
-        altura = FAIXA_LISTA[3] - FAIXA_LISTA[1] - 40
-        for centro, (tamanho, blocos, passo, espaco, total) in _ajustar_lista(linhas, altura):
-            fonte = _fonte(tamanho)
-            y = (FAIXA_LISTA[1] + FAIXA_LISTA[3] - total) // 2
-            for bloco in blocos:
-                for parte in bloco:
-                    desenho.text((centro, y + passo // 2), parte, font=fonte,
-                                 fill=PRETO, anchor="mm")
-                    y += passo
-                y += espaco
+    for centro, (tamanho, blocos, passo, espaco, total) in colunas:
+        fonte = _fonte(tamanho)
+        y = (faixa_lista[1] + faixa_lista[3] - total) // 2
+        for bloco in blocos:
+            for parte in bloco:
+                desenho.text((centro, y + passo // 2), parte, font=fonte,
+                             fill=PRETO, anchor="mm")
+                y += passo
+            y += espaco
     return tela
 
 

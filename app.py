@@ -442,7 +442,8 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper):
         y = (evento.y_root - quadro.winfo_rooty() - (quadro.winfo_height() - lado) / 2)
         peca = self._peca(item)
         ponto = imagem.ponto_na_foto(peca, self.fundos.get(self.fundo.get()),
-                                     x * imagem.TAMANHO / lado, y * imagem.TAMANHO / lado)
+                                     x * imagem.TAMANHO / lado, y * imagem.TAMANHO / lado,
+                                     item["linhas"])
         if ponto is None:
             return
         if sobras.apagar_pedaco(peca, *ponto) is None:

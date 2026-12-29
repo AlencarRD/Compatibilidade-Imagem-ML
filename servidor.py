@@ -120,7 +120,7 @@ def montar(pedido):
     clique = pedido.get("clique")  # posição na imagem pronta, de 0 a 1
     if clique:
         ponto = imagem.ponto_na_foto(peca, fundo, float(clique[0]) * imagem.TAMANHO,
-                                     float(clique[1]) * imagem.TAMANHO)
+                                     float(clique[1]) * imagem.TAMANHO, _linhas(pedido))
         nova = sobras.apagar_pedaco(peca, *ponto) if ponto else None
         if nova is not None:
             peca, cliques = nova, [*cliques, ponto]
