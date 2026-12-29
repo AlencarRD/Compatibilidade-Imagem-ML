@@ -18,6 +18,7 @@ import titulo
 BASE = "https://parallelum.com.br/fipe/api/v2/cars"
 PASTA = Path(__file__).parent
 GUARDADOS = PASTA / ".cache" / "fipe"
+ARQUIVO_CHAVE = PASTA / "fipe_chave.txt"  # opcional: dobra o limite diário
 SAIDA = PASTA / "carros_fipe.csv"
 COMPLETAS = PASTA / "carros_fipe_completas.txt"
 
@@ -51,16 +52,28 @@ def gravar(arquivo, texto):
     rascunho.replace(arquivo)
 
 
+def chave():
+    if ARQUIVO_CHAVE.exists():
+        return ARQUIVO_CHAVE.read_text(encoding="utf-8-sig").strip()
+    return ""
+
+
 def pedir(caminho):
     arquivo = GUARDADOS / (caminho.strip("/").replace("/", "_") + ".json")
     if arquivo.exists():
         return json.loads(arquivo.read_text(encoding="utf-8"))
     pedido = urllib.request.Request(BASE + caminho, headers={"User-Agent": "consulta-carros"})
+    token = chave()
+    if token:
+        pedido.add_unredirected_header("X-Subscription-Token", token)
     try:
         with urllib.request.urlopen(pedido, timeout=30) as resposta:
             dados = conferir(json.loads(resposta.read(5_000_000).decode("utf-8")))
     except urllib.error.HTTPError as erro:
         if erro.code == 429:
+            raise LimiteDoDia from erro
+        if token and erro.code in (401, 403):  # não insiste em 109 marcas
+            logging.error("O serviço recusou a chave de fipe_chave.txt")
             raise LimiteDoDia from erro
         raise
     gravar(arquivo, json.dumps(dados, ensure_ascii=False))
