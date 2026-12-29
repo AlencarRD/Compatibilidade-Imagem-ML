@@ -100,5 +100,26 @@ class TestPagina(unittest.TestCase):
                          ["2027-01-04_b.jpg", "minha.jpg"])
 
 
+class TestDownloadAutomatico(unittest.TestCase):
+    def test_repete_ate_completar(self):
+        with patch.object(servidor.baixar_fipe, "baixar",
+                          side_effect=[RuntimeError("fora do ar"), False, True]) as baixar, \
+                patch.object(servidor.logging, "exception"):
+            servidor.completar_base(intervalo=0)
+        self.assertEqual(baixar.call_count, 3)
+
+    def test_sem_internet_nao_apaga_a_base(self):
+        import baixar_fipe
+        with tempfile.TemporaryDirectory() as pasta:
+            saida = Path(pasta) / "carros.csv"
+            saida.write_text("antiga", encoding="utf-8")
+            with patch.object(baixar_fipe, "pedir", side_effect=OSError), \
+                    patch.object(baixar_fipe, "SAIDA", saida), \
+                    patch.object(baixar_fipe, "GUARDADOS", Path(pasta)), \
+                    patch.object(baixar_fipe.logging, "exception"):
+                self.assertFalse(baixar_fipe.baixar())
+            self.assertEqual(saida.read_text(encoding="utf-8"), "antiga")
+
+
 if __name__ == "__main__":
     unittest.main()

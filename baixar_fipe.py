@@ -1,10 +1,13 @@
 """Baixa da tabela FIPE os carros de algumas marcas: versão, ano e combustível.
 
 Só lê texto (JSON) e grava o arquivo carros_fipe.csv. Se o limite diário do
-serviço acabar, rode de novo no dia seguinte: ele continua de onde parou.
+serviço acabar, ele continua de onde parou na próxima vez. A página
+(servidor.py) faz isso sozinha enquanto estiver ligada.
 """
 import csv
+import io
 import json
+import logging
 import time
 import urllib.error
 import urllib.request
@@ -41,6 +44,13 @@ def conferir(dados):
     return dados
 
 
+def gravar(arquivo, texto):
+    """Grava de uma vez: quem estiver lendo nunca pega o arquivo pela metade."""
+    rascunho = arquivo.with_name(arquivo.name + ".novo")
+    rascunho.write_text(texto, encoding="utf-8", newline="")
+    rascunho.replace(arquivo)
+
+
 def pedir(caminho):
     arquivo = GUARDADOS / (caminho.strip("/").replace("/", "_") + ".json")
     if arquivo.exists():
@@ -53,7 +63,7 @@ def pedir(caminho):
         if erro.code == 429:
             raise LimiteDoDia from erro
         raise
-    arquivo.write_text(json.dumps(dados, ensure_ascii=False), encoding="utf-8")
+    gravar(arquivo, json.dumps(dados, ensure_ascii=False))
     time.sleep(1.5)  # o serviço pede para não exagerar por minuto
     return dados
 
@@ -94,6 +104,7 @@ def carros_do_modelo(codigo, marca, modelo):
 
 
 def baixar():
+    """Baixa o que der hoje. Devolve True quando não falta mais nada."""
     GUARDADOS.mkdir(parents=True, exist_ok=True)
     linhas, completas, completo = set(), [], True
     try:
@@ -101,19 +112,32 @@ def baixar():
             marca = NOMES.get(nome, nome)
             partes = (carros_do_modelo(codigo, marca, modelo) if modelo
                       else carros_da_marca(codigo, marca))
-            for parte in partes:
-                linhas.update(parte)
+            try:
+                for parte in partes:
+                    linhas.update(parte)
+            except (urllib.error.HTTPError, ValueError):
+                # Uma marca com defeito no serviço não pode parar a fila.
+                logging.exception("Falha ao baixar %s", marca)
+                completo = False
+                continue
             completas.append(f"{marca}|{modelo}" if modelo else marca)
             print(completas[-1], "ok", flush=True)
     except LimiteDoDia:
         completo = False
         print("Limite do dia atingido. Rode de novo amanhã para continuar.")
-    with SAIDA.open("w", encoding="utf-8", newline="") as f:
-        escritor = csv.writer(f, delimiter=";")
-        escritor.writerow(["marca", "versao", "ano", "combustivel"])
-        escritor.writerows(sorted(linhas))
-    COMPLETAS.write_text("".join(f"{m}\n" for m in completas), encoding="utf-8")
+    except OSError:  # sem internet ou serviço fora do ar: guarda o que já tem
+        logging.exception("Sem contato com o serviço da FIPE")
+        completo = False
+    tabela = io.StringIO()
+    escritor = csv.writer(tabela, delimiter=";")
+    escritor.writerow(["marca", "versao", "ano", "combustivel"])
+    escritor.writerows(sorted(linhas))
+    # Nada veio (serviço fora logo de início): não apaga o que já existe.
+    if linhas:
+        gravar(SAIDA, tabela.getvalue())
+        gravar(COMPLETAS, "".join(f"{m}\n" for m in completas))
     print(f"{len(linhas)} linhas em {SAIDA.name}; completo: {completo}")
+    return completo
 
 
 if __name__ == "__main__":

@@ -13,3 +13,4 @@ servidor.log
 web_enviadas/
 web_prontas/
 acessos.log
+*.novo

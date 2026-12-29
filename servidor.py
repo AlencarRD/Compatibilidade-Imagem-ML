@@ -21,6 +21,7 @@ from urllib.parse import quote, unquote
 
 from PIL import Image
 
+import baixar_fipe
 import banco
 import conferir
 import imagem
@@ -263,6 +264,20 @@ class Servidor(ThreadingHTTPServer):
     daemon_threads = True
 
 
+def completar_base(intervalo=2 * 3600):
+    """Baixa o resto da FIPE aos poucos, conforme o limite diário libera."""
+    while True:
+        completo = False
+        try:
+            completo = baixar_fipe.baixar()
+        except Exception:
+            logging.exception("Falha no download da FIPE")
+        conferir.carregar_base.cache_clear()  # passa a conferir as marcas novas
+        if completo:
+            return
+        time.sleep(intervalo)
+
+
 def enderecos():
     nome = socket.gethostname()
     return [f"http://{nome}:{PORTA}"] + [
@@ -287,6 +302,7 @@ def main():
             time.sleep(3600)
 
     threading.Thread(target=faxina, daemon=True).start()
+    threading.Thread(target=completar_base, daemon=True).start()
     threading.Thread(target=recorte.preparar, daemon=True).start()
     linhas = enderecos() if senha() else [f"http://localhost:{PORTA} (só neste computador)"]
     (PASTA / "endereco.txt").write_text(
