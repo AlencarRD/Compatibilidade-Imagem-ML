@@ -18,6 +18,22 @@ _prontas = {}
 _trava = threading.Lock()
 
 
+def _carregar():
+    """Carrega o recortador e o modelo (só na primeira vez)."""
+    global _sessao
+    if _sessao is None:
+        from rembg import new_session
+
+        _sessao = new_session(MODELO)
+    return _sessao
+
+
+def preparar():
+    """Adianta o carregamento, para a primeira foto não demorar."""
+    with _trava:
+        _carregar()
+
+
 def pronta(caminho):
     """Devolve o recorte se essa foto já foi recortada, senão None."""
     return _prontas.get(caminho)
@@ -25,16 +41,14 @@ def pronta(caminho):
 
 def recortar(caminho):
     """Abre a foto e devolve só a peça, com o resto transparente."""
-    global _sessao
     with _trava:
         if caminho not in _prontas:
             foto = imagem.abrir_foto(caminho)
             # Foto que já veio recortada (PNG transparente) fica como está.
             if foto.getchannel("A").getextrema()[0] == 255:
-                from rembg import new_session, remove
+                sessao = _carregar()
+                from rembg import remove
 
-                if _sessao is None:
-                    _sessao = new_session(MODELO)
-                foto = remove(foto, session=_sessao).convert("RGBA")
+                foto = remove(foto, session=sessao).convert("RGBA")
             _prontas[caminho] = foto
         return _prontas[caminho]

@@ -48,6 +48,8 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper):
 
         self.TkdndVersion = TkinterDnD._require(self)
         self._aceitar_arrastados(self)
+        # Com a janela já na tela, adianta o carregamento do recortador.
+        self.after(500, self._preparar_recorte)
 
     def _criar_lista(self):
         quadro = ctk.CTkFrame(self)
@@ -66,6 +68,15 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper):
             self, text="Arraste as fotos para cá\nou clique em \"Adicionar fotos\".")
         self.rotulo_previa.grid(row=0, column=1, sticky="nsew")
         self.rotulo_previa.bind("<Button-1>", self._clicou_previa)
+
+    def _preparar_recorte(self):
+        def trabalho():
+            try:
+                recorte.preparar()
+            except Exception:
+                pass  # se falhar, o aviso aparece ao recortar a primeira foto
+
+        threading.Thread(target=trabalho, daemon=True).start()
 
     def _sem_previa(self, texto):
         # O CustomTkinter falha ao "esvaziar" uma imagem: trocamos o quadro inteiro.
