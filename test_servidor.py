@@ -86,6 +86,22 @@ class TestPagina(unittest.TestCase):
         codigo, corpo = self.pedir("/pronta/" + urllib.request.quote(arquivo))
         self.assertEqual((codigo, corpo[:2]), (200, b"\xff\xd8"))
 
+    def test_pincel_restaura_o_que_o_recorte_apagou(self):
+        saida = io.BytesIO()
+        Image.new("RGB", (300, 200), "gray").save(saida, "PNG")
+        identificador = json.loads(self.pedir("/api/foto", saida.getvalue())[1])["id"]
+        vazia = Image.new("RGBA", (300, 200), (0, 0, 0, 0))
+        with patch.object(servidor.recorte, "recortar", return_value=vazia):
+            codigo, corpo = self.pedir("/api/recorte", {"id": identificador, "limpar": False})
+            self.assertEqual((codigo, sorted(json.loads(corpo))), (200, ["areas", "original", "recorte"]))
+            pedido = {"id": identificador, "linhas": ["Fiat - Toro 2017"], "limpar": False,
+                      "tracos": [[False, 0.1, [[0.5, 0.5]]]]}
+            with patch.object(servidor.imagem, "montar_paginas", return_value=[vazia]) as montar:
+                servidor.montar(pedido)
+            peca = montar.call_args[0][0]
+        self.assertEqual(peca.getpixel((150, 100)), (128, 128, 128, 255))
+        self.assertEqual(peca.getpixel((5, 5))[3], 0)
+
     def test_imagens_da_marca(self):
         self.assertEqual(self.pedir("/marca/logo.png")[0], 200)
         self.assertEqual(self.pedir("/marca/../senha.txt")[0], 404)

@@ -128,6 +128,61 @@ def _linhas(pedido):
     return [str(l).strip() for l in pedido.get("linhas", []) if str(l).strip()][:30]
 
 
+def _tracos(pedido):
+    """Pinceladas do pedido, já conferidas."""
+    return [("area" if apagar == "area" else bool(apagar), min(max(float(raio), 0), 0.2),
+             [(float(x), float(y)) for x, y in pontos[:2000]])
+            for apagar, raio, pontos in pedido.get("tracos", [])[:300] if pontos]
+
+
+def _png(figura):
+    saida = io.BytesIO()
+    figura.save(saida, "PNG")
+    return base64.b64encode(saida.getvalue()).decode()
+
+
+def _parte(original, peca, x, y, tamanho):
+    """Só a parte que o clique restaura, como PNG ("" se não há nada ali)."""
+    area = sobras.area_apagada(original, peca, x, y)
+    if area is None:
+        return ""
+    parte = Image.new("RGBA", original.size, (0, 0, 0, 0))
+    parte.paste(original, (0, 0), area)
+    return _png(parte.resize(tamanho, Image.LANCZOS))
+
+
+def _abrir_recorte(pedido):
+    caminho = _foto(pedido.get("id"))
+    cliques = [(int(x), int(y)) for x, y in pedido.get("cliques", [])]
+    with _trabalho:
+        original = imagem.abrir_foto(caminho)
+        peca = sobras.limpar(recorte.recortar(caminho), bool(pedido.get("limpar", True)), cliques)
+    return original, peca
+
+
+def _menor(figura):
+    figura = figura.copy()
+    figura.thumbnail((1400, 1400))
+    return figura
+
+
+def recorte_para_pincel(pedido):
+    """A foto original e o recorte atual (sem pinceladas), no mesmo tamanho."""
+    original, peca = _abrir_recorte(pedido)
+    menor = _menor(original)
+    areas = [_parte(original, peca, *pontos[0], menor.size)
+             for modo, _, pontos in _tracos(pedido) if modo == "area"]
+    return {"original": base64.b64encode(_jpeg(menor, 90)).decode(),
+            "recorte": _png(peca.resize(menor.size, Image.LANCZOS)), "areas": areas}
+
+
+def regiao(pedido):
+    """O que um clique em "restaurar" traria de volta."""
+    original, peca = _abrir_recorte(pedido)
+    x, y = (float(v) for v in pedido.get("ponto", (-1, -1)))
+    return {"area": _parte(original, peca, x, y, _menor(original).size)}
+
+
 def montar(pedido):
     """Devolve (imagens prontas, cliques que valem)."""
     caminho = _foto(pedido.get("id"))
@@ -137,8 +192,11 @@ def montar(pedido):
     if not pedido.get("tirar", True):
         return imagem.montar_paginas(imagem.abrir_foto(caminho), linhas, formato), cliques
     peca = sobras.limpar(recorte.recortar(caminho), bool(pedido.get("limpar", True)), cliques)
+    tracos = _tracos(pedido)
+    if tracos:
+        peca = sobras.pintar(peca, imagem.abrir_foto(caminho), tracos)
     clique = pedido.get("clique")  # posição na primeira imagem, de 0 a 1
-    if clique:
+    if clique and not tracos:  # depois do pincel, apaga-se com o pincel
         ponto = imagem.ponto_na_foto(peca, float(clique[0]) * imagem.TAMANHO,
                                      float(clique[1]) * imagem.TAMANHO, linhas, formato)
         nova = sobras.apagar_pedaco(peca, *ponto) if ponto else None
@@ -283,7 +341,8 @@ class Atendente(BaseHTTPRequestHandler):
                 resposta = receber(corpo)
             else:
                 acao = {"/api/ler": ler, "/api/previa": previa,
-                        "/api/salvar": salvar}.get(self.path)
+                        "/api/salvar": salvar, "/api/recorte": recorte_para_pincel,
+                        "/api/regiao": regiao}.get(self.path)
                 if acao is None:
                     raise Recusado("Não existe.")
                 resposta = acao(json.loads(corpo))

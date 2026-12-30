@@ -67,7 +67,6 @@
   textarea, select { width: 100%; border: 1px solid var(--borda-campo); border-radius: 8px; background: var(--campo); padding: 8px 12px; }
   textarea { resize: vertical; }
   .ajuda { display: flex; justify-content: space-between; gap: 8px; font-size: 14px; color: var(--texto-fraco); margin: 4px 0 0; }
-  .ajuda.passou { color: var(--erro); font-weight: 600; }
   details { border-top: 1px solid var(--linha); margin-top: 16px; }
   summary { cursor: pointer; font-weight: 600; min-height: 40px; display: flex; align-items: center; gap: 8px; }
   summary::before { content: "▸"; color: var(--marinho); }
@@ -120,6 +119,20 @@
   .atalhos { text-align: center; font-size: 13px; color: var(--texto-fraco); margin: 8px 0 0; position: relative; }
   kbd { font: 12px ui-monospace, Consolas, monospace; border: 1px solid var(--borda-campo); border-radius: 4px; padding: 0 4px; }
 
+  #caixaPincel { width: min(900px, 96vw); max-height: 96vh; }
+  #caixaPincel h2 { margin-top: 0; }
+  .barra { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 8px; }
+  .barra label { display: flex; gap: 8px; align-items: center; margin: 0; font-weight: 400; }
+  .barra button[aria-pressed="true"] { background: var(--botao); border-color: var(--botao); color: #fff; }
+  #mesa { position: relative; margin: 0 auto; overflow: hidden; border: 1px solid var(--linha);
+    background: repeating-conic-gradient(#d9d9d9 0 25%, #fff 0 50%) 0 0 / 20px 20px; }
+  #mesa img, #mesa canvas { display: block; width: 100%; }
+  #mesa img { opacity: .3; }
+  #mesa canvas { position: absolute; inset: 0; height: 100%; touch-action: none; cursor: none; }
+  #mesa canvas.clicar { cursor: pointer; }
+  #mesa.ocupado canvas { cursor: progress; }
+  #ponta { position: absolute; border: 2px solid #013476; box-shadow: 0 0 0 2px #fff; border-radius: 50%;
+    transform: translate(-50%, -50%); pointer-events: none; }
   dialog { background: var(--caixa); color: var(--texto); border: 1px solid var(--linha); border-radius: var(--raio); width: min(640px, 92vw); padding: 24px; }
   dialog::backdrop { background: rgb(1 36 84 / .55); }
   dialog p { margin-top: 0; }
@@ -151,15 +164,16 @@
     <ul id="fotos"></ul>
     <button class="cheio" id="varios" hidden>Colar vários títulos</button>
     <button class="cheio discreto" id="limparLista" hidden>Limpar lista</button>
-    <h3>Imagens prontas (ficam 1 dia útil)</h3>
-    <div id="prontas"></div>
+    <details id="detProntas">
+      <summary>Imagens prontas (ficam 1 dia útil)</summary>
+      <div id="prontas"></div>
+    </details>
   </section>
 
   <section id="dados" aria-labelledby="t2">
     <h2 id="t2"><b>2</b> Título e carros</h2>
     <label for="titulo">Título do anúncio</label>
     <textarea id="titulo" rows="3" disabled></textarea>
-    <p class="ajuda" id="contagem"><span>Ex.: Painel Porta Polo Virtus 2018 a 2025</span><span id="letras">0/60</span></p>
 
     <label for="linhas">Compatibilidades na imagem</label>
     <textarea id="linhas" rows="5" disabled></textarea>
@@ -198,6 +212,8 @@
       <button class="principal" id="salvar" disabled>Salvar e baixar</button>
       <button id="salvarTodas" hidden>Salvar todas</button>
       <button id="desfazer" disabled>Desfazer apagar</button>
+      <button id="abrirPincel" hidden>Restaurar partes apagadas</button>
+      <button id="tirarAtual" hidden>Tirar esta foto</button>
     </div>
     <div id="alerta" role="status" hidden></div>
     <p id="aviso" role="status"></p>
@@ -213,6 +229,20 @@
   <textarea id="titulos" rows="12" wrap="off" aria-label="Títulos"></textarea>
   <p class="ajuda" id="erroTitulos" role="alert"></p>
   <div class="acoes"><button class="principal" id="aplicar">Aplicar títulos</button><button id="cancelar">Cancelar</button></div>
+</dialog>
+
+<dialog id="caixaPincel" aria-labelledby="tPincel">
+  <h2 id="tPincel">Ajustar o recorte</h2>
+  <p id="instrucao"></p>
+  <div class="barra">
+    <button id="modoClicar" type="button" aria-pressed="true">Clicar e restaurar</button>
+    <button id="modoRestaurar" type="button" aria-pressed="false">Pincel: restaurar</button>
+    <button id="modoApagar" type="button" aria-pressed="false">Pincel: apagar</button>
+    <label id="rotuloTamanho">Tamanho <input type="range" id="tamanho" min="1" max="12" step="0.5" value="4"></label>
+    <button id="voltarTraco" type="button">Desfazer</button>
+  </div>
+  <div id="mesa"><img id="fantasma" alt=""><canvas id="tela" aria-label="Recorte da peça"></canvas><div id="ponta" hidden></div></div>
+  <div class="acoes"><button class="principal" id="concluirPincel">Concluir</button><button id="cancelarPincel">Cancelar</button></div>
 </dialog>
 
 <script>
@@ -247,7 +277,7 @@ async function chamar(caminho, corpo) {
 const avisar = texto => { $("aviso").textContent = texto; };
 const linhasDe = texto => texto.split("\n").map(l => l.trim()).filter(Boolean);
 const semExtensao = nome => nome.replace(/\.[^.]+$/, "");
-const pedido = f => ({id: f.id, linhas: f.linhas, formato: $("formato").value,
+const pedido = f => ({id: f.id, linhas: f.linhas, formato: $("formato").value, tracos: f.tracos,
   tirar: $("tirar").checked, limpar: $("limpar").checked, cliques: f.cliques,
   titulo: f.titulo, lista: f.lista, nome: semExtensao(f.nome)});
 // O que foi ignorado: se o texto mudar, o aviso volta.
@@ -265,7 +295,7 @@ async function adicionar(arquivos) {
       // Imagem colada (Ctrl+V) se chama "image": não serve de título.
       const {linhas} = await chamar("/api/ler", {titulo: nome});
       fotos.push({id, nome: arquivo.name, miniatura: URL.createObjectURL(arquivo), titulo: linhas.length ? nome : "",
-                  lista: "", linhas, ignoradas: [], cliques: [], ignorado: null, salva: false});
+                  lista: "", linhas, ignoradas: [], cliques: [], tracos: [], ignorado: null, salva: false});
     } catch (erro) { falhas.push(arquivo.name + ": " + erro.message); }
   }
   avisar(falhas.join("\n"));
@@ -292,12 +322,7 @@ function desenharLista() {
     const tirar = document.createElement("button");
     tirar.className = "tirar"; tirar.textContent = "✕";
     tirar.setAttribute("aria-label", "Tirar " + f.nome + " da lista");
-    tirar.onclick = () => {
-      URL.revokeObjectURL(f.miniatura);
-      fotos.splice(i, 1);
-      if (atual > i || atual === fotos.length) atual--;
-      selecionar(fotos.length ? atual : null);
-    };
+    tirar.onclick = () => tirarFoto(i);
     item.append(nome, tirar);
     $("fotos").append(item);
   });
@@ -306,11 +331,17 @@ function desenharLista() {
   $("salvarTodas").textContent = `Salvar todas (${fotos.length})`;
 }
 
-function contar() {
-  const n = $("titulo").value.length;
-  $("letras").textContent = n + "/60";
-  $("contagem").classList.toggle("passou", n > 60);
+// Só sai da lista: o arquivo no computador não é apagado.
+function tirarFoto(i) {
+  URL.revokeObjectURL(fotos[i].miniatura);
+  fotos.splice(i, 1);
+  if (atual > i || atual === fotos.length) atual--;
+  selecionar(fotos.length ? atual : null);
 }
+$("tirarAtual").onclick = () => {
+  const f = fotos[atual];
+  if (f && (f.salva || confirm(`Tirar "${f.nome}" da lista? Ela ainda não foi salva.`))) tirarFoto(atual);
+};
 
 function selecionar(posicao) {
   clearTimeout(espera);
@@ -321,7 +352,6 @@ function selecionar(posicao) {
   $("lista").value = f ? f.lista : "";
   $("linhas").value = f ? f.linhas.join("\n") : "";
   if (f && f.lista) $("detLista").open = true;
-  contar();
   desenharLista();
   avisar("");
   return mostrar();
@@ -354,7 +384,9 @@ async function mostrar(clique) {
   const f = fotos[atual];
   $("salvar").disabled = !f;
   $("desfazer").disabled = !(f && f.cliques.length);
-  $("previa").classList.toggle("apaga", $("tirar").checked);
+  $("previa").classList.toggle("apaga", $("tirar").checked && !(f && f.tracos.length));
+  $("abrirPincel").hidden = !(f && $("tirar").checked);
+  $("tirarAtual").hidden = !f;
   const segunda = () => {
     $("previa2").hidden = !(f && f.imagem2);
     if (f && f.imagem2) $("previa2").src = f.imagem2;
@@ -417,7 +449,7 @@ function editar(campo, depoisDe) {
   f.salva = false;
   depois(depoisDe(f));
 }
-$("titulo").oninput = () => { contar(); editar("titulo", f => f.lista.trim() ? () => mostrar() : ler); };
+$("titulo").oninput = () => { editar("titulo", f => f.lista.trim() ? () => mostrar() : ler); };
 $("titulo").onkeydown = e => { if (e.key === "Enter") e.preventDefault(); };  // título é uma linha só
 $("lista").oninput = () => editar("lista", () => ler);
 $("linhas").oninput = () => editar("linhas", () => () => { desenharLista(); mostrar(); });
@@ -457,6 +489,7 @@ $("aplicar").onclick = async () => {
 
 $("previa").onclick = e => {
   if (!$("tirar").checked) return;
+  if (fotos[atual] && fotos[atual].tracos.length) { avisar("Nesta foto, apague usando o botão do pincel."); return; }
   const q = $("previa").getBoundingClientRect();
   const f = fotos[atual];
   if (f) f.salva = false;
@@ -472,9 +505,156 @@ function desfazer() {
 $("desfazer").onclick = desfazer;
 document.onkeydown = e => {
   if (!e.ctrlKey && !e.metaKey) return;
+  if ($("caixaPincel").open) {
+    if (e.key.toLowerCase() === "z") { e.preventDefault(); $("voltarTraco").click(); }
+    return;
+  }
   if (e.key === "Enter") { e.preventDefault(); $("salvar").click(); }
   // Dentro de um campo, Ctrl+Z continua desfazendo o texto.
   else if (e.key.toLowerCase() === "z" && !/TEXTAREA|INPUT/.test(e.target.tagName)) { e.preventDefault(); desfazer(); }
+};
+
+// Pincel: os traços são guardados de 0 a 1 em relação à foto, como [apagar, raio, pontos].
+let tracos = [], traco = null, ferramenta = "area", areas = new Map(), base = null, original = null;
+const tela = $("tela"), pincel = tela.getContext("2d");
+const reserva = document.createElement("canvas");
+
+const carregar = url => new Promise((ok, erro) => { const i = new Image(); i.onload = () => ok(i); i.onerror = erro; i.src = url; });
+
+function riscar(contexto, [, raio, pontos]) {
+  const {width: l, height: a} = tela;
+  contexto.lineCap = contexto.lineJoin = "round";
+  contexto.lineWidth = 2 * raio * l;
+  contexto.beginPath();
+  contexto.moveTo(pontos[0][0] * l, pontos[0][1] * a);
+  for (const [x, y] of pontos) contexto.lineTo(x * l, y * a);
+  contexto.stroke();
+}
+
+function aplicar(t) {
+  if (t[0] === "area") {
+    if (areas.has(t)) pincel.drawImage(areas.get(t), 0, 0);
+    return;
+  }
+  if (t[0]) {
+    pincel.globalCompositeOperation = "destination-out";
+    riscar(pincel, t);
+    pincel.globalCompositeOperation = "source-over";
+    return;
+  }
+  const r = reserva.getContext("2d");
+  r.globalCompositeOperation = "source-over";
+  r.clearRect(0, 0, reserva.width, reserva.height);
+  riscar(r, t);
+  r.globalCompositeOperation = "source-in";
+  r.drawImage(original, 0, 0);
+  pincel.drawImage(reserva, 0, 0);
+}
+
+function redesenhar() {
+  pincel.clearRect(0, 0, tela.width, tela.height);
+  pincel.drawImage(base, 0, 0);
+  tracos.forEach(aplicar);
+  $("voltarTraco").disabled = !tracos.length;
+}
+
+function modo(nova) {  // "area", false (restaurar) ou true (apagar)
+  ferramenta = nova;
+  for (const [id, valor] of [["modoClicar", "area"], ["modoRestaurar", false], ["modoApagar", true]])
+    $(id).setAttribute("aria-pressed", ferramenta === valor);
+  const clicar = ferramenta === "area";
+  tela.classList.toggle("clicar", clicar);
+  $("rotuloTamanho").hidden = clicar;
+  $("ponta").hidden = true;
+  $("instrucao").textContent = (clicar ? "Clique na parte que o recorte apagou." : "Pinte sobre a imagem.")
+    + " A sombra clara ao fundo é a foto original.";
+}
+$("modoClicar").onclick = () => modo("area");
+$("modoRestaurar").onclick = () => modo(false);
+$("modoApagar").onclick = () => modo(true);
+
+async function abrirPincel() {
+  const f = fotos[atual];
+  if (!f) return;
+  $("abrirPincel").disabled = true;
+  try {
+    const dados = await chamar("/api/recorte", pedido(f));
+    original = await carregar("data:image/jpeg;base64," + dados.original);
+    base = await carregar("data:image/png;base64," + dados.recorte);
+    areas = new Map();
+    const cliques = f.tracos.filter(t => t[0] === "area");
+    for (const [i, png] of dados.areas.entries())
+      if (png) areas.set(cliques[i], await carregar("data:image/png;base64," + png));
+  } catch (erro) { avisar(erro.message || "Não consegui abrir o pincel."); return; }
+  finally { $("abrirPincel").disabled = false; }
+  tela.width = reserva.width = original.width;
+  tela.height = reserva.height = original.height;
+  $("fantasma").src = original.src;
+  tracos = f.tracos.slice();
+  modo("area");
+  redesenhar();
+  $("caixaPincel").showModal();
+  // A foto inteira precisa caber na tela, sem rolar.
+  $("mesa").style.width = `min(100%, ${62 * original.width / original.height}vh)`;
+}
+$("abrirPincel").onclick = abrirPincel;
+
+function posicao(e) {
+  const q = tela.getBoundingClientRect();
+  return [(e.clientX - q.left) / q.width, (e.clientY - q.top) / q.height];
+}
+function ponta(e) {
+  const q = tela.getBoundingClientRect(), d = 2 * $("tamanho").value / 100 * q.width;
+  Object.assign($("ponta").style, {width: d + "px", height: d + "px", left: e.clientX - q.left + "px", top: e.clientY - q.top + "px"});
+  $("ponta").hidden = false;
+}
+tela.onpointerdown = e => {
+  if (e.button) return;
+  if (ferramenta === "area") { restaurarAqui(posicao(e)); return; }
+  try { tela.setPointerCapture(e.pointerId); } catch {}
+  traco = [ferramenta, $("tamanho").value / 100, [posicao(e)]];
+  tracos.push(traco);
+  aplicar(traco);
+  $("voltarTraco").disabled = false;
+};
+async function restaurarAqui(ponto) {
+  const mesa = $("mesa"), f = fotos[atual];
+  if (mesa.classList.contains("ocupado")) return;
+  mesa.classList.add("ocupado");
+  $("instrucao").textContent = "Restaurando...";
+  try {
+    const {area} = await chamar("/api/regiao", {...pedido(f), ponto});
+    if (area) {
+      const t = ["area", 0, [ponto]];
+      areas.set(t, await carregar("data:image/png;base64," + area));
+      tracos.push(t);
+      redesenhar();
+    }
+    modo("area");
+    if (!area) $("instrucao").textContent = "Não achei parte apagada nesse ponto. Se ela existe, use o pincel.";
+  } catch (erro) { $("instrucao").textContent = erro.message; }
+  finally { mesa.classList.remove("ocupado"); }
+}
+tela.onpointermove = e => {
+  if (ferramenta === "area") return;
+  ponta(e);
+  if (!traco) return;
+  const novo = posicao(e);
+  aplicar([traco[0], traco[1], [traco[2][traco[2].length - 1], novo]]);
+  traco[2].push(novo);
+};
+tela.onpointerup = tela.onpointercancel = () => { traco = null; };
+tela.onpointerleave = () => { $("ponta").hidden = true; };
+$("voltarTraco").onclick = () => { tracos.pop(); redesenhar(); };
+$("cancelarPincel").onclick = () => $("caixaPincel").close();
+$("concluirPincel").onclick = () => {
+  const f = fotos[atual];
+  $("caixaPincel").close();
+  if (!f || JSON.stringify(f.tracos) === JSON.stringify(tracos)) return;
+  f.tracos = tracos.slice();
+  f.salva = false;
+  desenharLista();
+  mostrar();
 };
 
 async function listarProntas() {
@@ -532,6 +712,8 @@ async function salvarFotos(escolhidas) {
 $("salvar").onclick = () => { if (fotos[atual] && !$("salvar").disabled) salvarFotos([fotos[atual]]); };
 $("salvarTodas").onclick = () => salvarFotos([...fotos]);
 
+$("detProntas").open = localStorage.prontas === "aberta";
+$("detProntas").ontoggle = () => { localStorage.prontas = $("detProntas").open ? "aberta" : "fechada"; };
 listarProntas().catch(erro => avisar(erro.message));
 
 // Versão nova no computador principal: avisa, sem atualizar sozinho.

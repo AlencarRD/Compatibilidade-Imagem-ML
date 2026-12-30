@@ -2,6 +2,7 @@ import unittest
 
 from PIL import Image, ImageDraw
 
+import sobras
 from sobras import apagar_pedaco, apagar_soltos_na_borda, limpar
 
 
@@ -50,6 +51,20 @@ class TestSobras(unittest.TestCase):
 
     def test_desligar_a_automatica(self):
         self.assertTrue(opaco(limpar(foto(PECA, FOLHA), automatico=False), 20, 270))
+
+
+class TestAreaApagada(unittest.TestCase):
+    def test_clique_restaura_a_parte_inteira_e_ignora_o_fundo(self):
+        foto = Image.new("RGBA", (200, 200), "white")
+        foto.paste((90, 90, 90, 255), (40, 40, 160, 160))
+        falha = foto.copy()
+        alfa = Image.new("L", foto.size, 0)
+        alfa.paste(255, (100, 40, 160, 160))  # a metade esquerda sumiu
+        falha.putalpha(alfa)
+        nova = sobras.pintar(falha, foto, [("area", 0, [(0.35, 0.5)])])
+        self.assertEqual(nova.getpixel((50, 100))[3], 255)
+        self.assertEqual(nova.getpixel((10, 10))[3], 0)
+        self.assertIsNone(sobras.area_apagada(foto, falha, 0.03, 0.03))
 
 
 if __name__ == "__main__":
