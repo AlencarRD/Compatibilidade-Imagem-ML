@@ -26,6 +26,7 @@ from PIL import Image
 import baixar_fipe
 import banco
 import conferir
+import detalhes
 import imagem
 import lista
 import recorte
@@ -244,6 +245,46 @@ def salvar(pedido):
     return {"arquivo": arquivos[0], "arquivos": arquivos, "novos": novos}
 
 
+def _imagem_de_detalhes(pedido):
+    """Monta a imagem de detalhes a partir do que a aba "Detalhes" mandou."""
+    caminho = _foto(pedido.get("id"))
+    marcas = []
+    for m in pedido.get("marcas", [])[:detalhes.MAXIMO]:
+        numero = lambda nome, padrao: min(max(float(m.get(nome, padrao)), 0), 6)
+        marcas.append({"x": numero("x", 0.5), "y": numero("y", 0.5), "raio": numero("raio", 0.06),
+                       "cx": numero("cx", 0.5), "cy": numero("cy", 0.5), "zoom": numero("zoom", 1),
+                       "foto": imagem.abrir_foto(_foto(m.get("foto")))})
+    if pedido.get("tirar", True):
+        cliques = [(int(x), int(y)) for x, y in pedido.get("cliques", [])]
+        peca = sobras.limpar(recorte.recortar(caminho), True, cliques)
+        tracos = _tracos(pedido)  # o que foi restaurado na aba de compatibilidade
+        if tracos:
+            peca = sobras.pintar(peca, imagem.abrir_foto(caminho), tracos)
+    else:
+        peca = imagem.abrir_foto(caminho)
+    return detalhes.montar(peca, marcas)
+
+
+def previa_detalhes(pedido):
+    with _trabalho:
+        pronta = _imagem_de_detalhes(pedido)
+    return {"imagem": base64.b64encode(_jpeg(pronta, 85)).decode()}
+
+
+def salvar_detalhes(pedido):
+    if not pedido.get("marcas"):
+        raise Recusado("Marque pelo menos um detalhe.")
+    nome = re.sub(r"[^\w -]", "", str(pedido.get("nome", ""))).strip()[:60] or "foto"
+    with _trabalho:
+        pronta = _imagem_de_detalhes(pedido)
+        PRONTAS.mkdir(exist_ok=True)
+        arquivo = PRONTAS / f"{date.today()}_{nome}_detalhes_{uuid.uuid4().hex[:6]}.jpg"
+        arquivo.write_bytes(_jpeg(pronta, 95))
+        dela = str(pedido.get("nome", "")).strip()[:200] or "foto"
+        arquivo.with_suffix(".txt").write_text(f"{dela} (detalhes)", encoding="utf-8")
+    return {"arquivo": arquivo.name}
+
+
 def prontas():
     nomes = sorted((a.name for a in PRONTAS.glob("*.jpg")), reverse=True)
     titulos = {}
@@ -352,7 +393,9 @@ class Atendente(BaseHTTPRequestHandler):
             else:
                 acao = {"/api/ler": ler, "/api/previa": previa,
                         "/api/salvar": salvar, "/api/recorte": recorte_para_pincel,
-                        "/api/regiao": regiao}.get(self.path)
+                        "/api/regiao": regiao,
+                        "/api/detalhes": previa_detalhes,
+                        "/api/detalhes/salvar": salvar_detalhes}.get(self.path)
                 if acao is None:
                     raise Recusado("Não existe.")
                 resposta = acao(json.loads(corpo))

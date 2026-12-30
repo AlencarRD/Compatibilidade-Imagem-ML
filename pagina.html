@@ -138,6 +138,23 @@
   #ponta { background: rgb(43 99 192 / .25); }
   #ponta { position: absolute; border: 2px solid #013476; box-shadow: 0 0 0 2px #fff; border-radius: 50%;
     transform: translate(-50%, -50%); pointer-events: none; }
+  nav { display: flex; gap: 4px; padding: 8px 16px 0; }
+  nav button { border-color: var(--linha); }
+  nav button[aria-selected="true"] { background: var(--botao); border-color: var(--botao); color: #fff; }
+  #abaDetalhes { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  @media (max-width: 900px) { #abaDetalhes { grid-template-columns: 1fr; } }
+  #palcoDetalhe { text-align: center; }
+  #molde { display: inline-block; position: relative; max-width: 100%; line-height: 0; }
+  #principal { max-width: 100%; max-height: 56vh; cursor: crosshair; border: 1px solid var(--linha); border-radius: 8px; }
+  #molde i { position: absolute; aspect-ratio: 1; transform: translate(-50%, -50%); border: 3px solid #ef4136;
+    border-radius: 50%; pointer-events: none; font: 700 14px/1 system-ui; color: #ef4136; display: flex; align-items: center; justify-content: center; }
+  #marcas { list-style: none; margin: 16px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 12px; }
+  #marcas li { width: 176px; border: 1px solid var(--linha); border-radius: var(--raio); padding: 8px; text-align: center; }
+  #marcas canvas { width: 150px; height: 150px; border-radius: 50%; border: 3px solid #ef4136; cursor: move; touch-action: none; background: #fff; }
+  #marcas label { display: block; margin: 4px 0 0; font-weight: 400; font-size: 13px; }
+  #marcas input { width: 100%; accent-color: var(--botao); }
+  #marcas button { min-height: 32px; padding: 2px 8px; font-size: 14px; }
+  #previaDetalhe { display: block; width: 100%; max-width: clamp(320px, calc(100vh - 260px), 620px); margin: 0 auto; border: 1px solid var(--linha); border-radius: 8px; }
   dialog { background: var(--caixa); color: var(--texto); border: 1px solid var(--linha); border-radius: var(--raio); width: min(640px, 92vw); padding: 24px; }
   dialog::backdrop { background: rgb(1 36 84 / .55); }
   dialog p { margin-top: 0; }
@@ -158,7 +175,12 @@
   <button id="atualizar">Atualizar agora</button>
 </div>
 
-<main>
+<nav aria-label="Funções">
+  <button id="irCompat" type="button" aria-selected="true">Compatibilidade</button>
+  <button id="irDetalhes" type="button" aria-selected="false">Detalhes da peça</button>
+</nav>
+
+<main id="abaCompat">
   <section aria-labelledby="t1">
     <h2 id="t1"><b>1</b> Fotos</h2>
     <div id="soltar">
@@ -224,6 +246,30 @@
     <p id="aviso" role="status"></p>
     <p class="atalhos"><kbd>Ctrl</kbd> <kbd>Enter</kbd> salva · <kbd>Ctrl</kbd> <kbd>Z</kbd> desfaz · clique numa sobra da imagem para apagar</p>
     <img class="folha" src="/marca/folha.png" alt="">
+  </section>
+</main>
+
+<main id="abaDetalhes" hidden>
+  <section aria-labelledby="d1">
+    <h2 id="d1">Marque os detalhes</h2>
+    <p class="ajuda" id="passo"></p>
+    <div class="acoes">
+      <button class="principal" id="escolherPrincipal">Escolher a foto da peça</button>
+      <button id="usarAtual" hidden>Usar a foto da outra aba</button>
+    </div>
+    <input type="file" id="arquivoPrincipal" accept=".jpg,.jpeg,.png,.webp,.bmp" hidden>
+    <input type="file" id="arquivoPerto" accept=".jpg,.jpeg,.png,.webp,.bmp" hidden>
+    <div id="palcoDetalhe"><div id="molde" hidden><img id="principal" alt="Foto da peça: clique onde está o detalhe"></div></div>
+    <ul id="marcas"></ul>
+    <label class="opcao"><input type="checkbox" id="tirarDetalhe" checked> Tirar o fundo da foto da peça</label>
+    <label for="nomeDetalhe">Nome no histórico (título do anúncio)</label>
+    <textarea id="nomeDetalhe" rows="1"></textarea>
+  </section>
+  <section aria-labelledby="d2">
+    <h2 id="d2">Confira e salve</h2>
+    <img id="previaDetalhe" alt="Prévia da imagem de detalhes" hidden>
+    <div class="acoes"><button class="principal" id="salvarDetalhe" disabled>Salvar e baixar</button></div>
+    <p id="avisoDetalhe" role="status" class="ajuda"></p>
   </section>
 </main>
 <footer><img src="/marca/nome.png" alt="Skina Ecopeças"></footer>
@@ -475,10 +521,11 @@ $("adicionar").onclick = $("adicionar2").onclick = () => $("arquivos").click();
 $("arquivos").onchange = async () => { await adicionar($("arquivos").files); $("arquivos").value = ""; };
 document.ondragover = e => { e.preventDefault(); document.body.classList.add("arrastando"); };
 document.ondragleave = e => { if (!e.relatedTarget) document.body.classList.remove("arrastando"); };
-document.ondrop = e => { e.preventDefault(); document.body.classList.remove("arrastando"); adicionar(e.dataTransfer.files); };
+document.ondrop = e => { e.preventDefault(); document.body.classList.remove("arrastando");
+  if ($("abaDetalhes").hidden) adicionar(e.dataTransfer.files); else receberDetalhe(e.dataTransfer.files); };
 document.onpaste = e => {
   const imagens = [...e.clipboardData.files].filter(a => a.type.startsWith("image/"));
-  if (imagens.length) { e.preventDefault(); adicionar(imagens); }
+  if (imagens.length) { e.preventDefault(); if ($("abaDetalhes").hidden) adicionar(imagens); else receberDetalhe(imagens); }
 };
 $("limparLista").onclick = () => {
   const faltam = fotos.filter(f => !f.salva).length;
@@ -520,6 +567,7 @@ document.onkeydown = e => {
     if (e.key.toLowerCase() === "z") { e.preventDefault(); $("voltarTraco").click(); }
     return;
   }
+  if (!$("abaDetalhes").hidden) { if (e.key === "Enter") { e.preventDefault(); $("salvarDetalhe").click(); } return; }
   if (e.key === "Enter") { e.preventDefault(); $("salvar").click(); }
   // Dentro de um campo, Ctrl+Z continua desfazendo o texto.
   else if (e.key.toLowerCase() === "z" && !/TEXTAREA|INPUT/.test(e.target.tagName)) { e.preventDefault(); desfazer(); }
@@ -774,6 +822,174 @@ async function salvarFotos(escolhidas) {
 $("salvar").onclick = () => { if (fotos[atual] && !$("salvar").disabled) salvarFotos([fotos[atual]]); };
 $("salvarTodas").onclick = () => salvarFotos([...fotos]);
 
+// ---------- aba "Detalhes da peça" ----------
+// Posições de 0 a 1: x, y e raio na foto da peça; cx, cy no meio do recorte da foto de perto.
+let det = {id: null, url: "", nome: "", marcas: [], salva: false}, pendente = null, esperaDet = null, vezDet = 0;
+
+function aba(detalhe) {
+  $("abaCompat").hidden = detalhe;
+  $("abaDetalhes").hidden = !detalhe;
+  $("irCompat").setAttribute("aria-selected", !detalhe);
+  $("irDetalhes").setAttribute("aria-selected", detalhe);
+  $("usarAtual").hidden = !(detalhe && fotos[atual]);
+}
+$("irCompat").onclick = () => aba(false);
+$("irDetalhes").onclick = () => aba(true);
+
+const avisoDet = texto => { $("avisoDetalhe").textContent = texto; };
+
+function passo() {
+  $("passo").textContent = !det.id ? "Comece pela foto da peça inteira."
+    : pendente ? "Agora escolha a foto de perto deste detalhe."
+    : det.marcas.length < 4 ? "Clique na peça, em cima do detalhe." : "Já são 4 detalhes, o máximo que cabe.";
+}
+
+function circulos() {
+  $("molde").querySelectorAll("i").forEach(c => c.remove());
+  [...det.marcas, ...(pendente ? [pendente] : [])].forEach((m, i) => {
+    const c = document.createElement("i");
+    Object.assign(c.style, {left: m.x * 100 + "%", top: m.y * 100 + "%", width: m.raio * 200 + "%"});
+    c.textContent = i + 1;
+    $("molde").append(c);
+  });
+}
+
+function desenharPerto(tela, m) {
+  const {naturalWidth: l, naturalHeight: a} = m.imagem, lado = Math.min(l, a) / m.zoom;
+  const x = Math.min(Math.max(m.cx * l, lado / 2), l - lado / 2), y = Math.min(Math.max(m.cy * a, lado / 2), a - lado / 2);
+  m.cx = x / l; m.cy = y / a;
+  const g = tela.getContext("2d");
+  g.clearRect(0, 0, tela.width, tela.height);
+  g.drawImage(m.imagem, x - lado / 2, y - lado / 2, lado, lado, 0, 0, tela.width, tela.height);
+}
+
+function listarMarcas() {
+  $("marcas").textContent = "";
+  det.marcas.forEach((m, i) => {
+    const item = document.createElement("li");
+    item.innerHTML = `<b>Detalhe ${i + 1}</b><br><canvas width="300" height="300" aria-label="Arraste para enquadrar"></canvas>
+      <label>Aproximar a foto <input type="range" class="z" min="1" max="4" step="0.1"></label>
+      <label>Tamanho do círculo <input type="range" class="r" min="0.025" max="0.15" step="0.005"></label>
+      <button type="button">Tirar</button>`;
+    const tela = item.querySelector("canvas"), z = item.querySelector(".z"), r = item.querySelector(".r");
+    z.value = m.zoom; r.value = m.raio;
+    desenharPerto(tela, m);
+    z.oninput = () => { m.zoom = +z.value; desenharPerto(tela, m); mudouDetalhe(); };
+    r.oninput = () => { m.raio = +r.value; circulos(); mudouDetalhe(); };
+    let antes = null;
+    tela.onpointerdown = e => { antes = [e.clientX, e.clientY]; try { tela.setPointerCapture(e.pointerId); } catch {} };
+    tela.onpointermove = e => {
+      if (!antes) return;
+      const lado = Math.min(m.imagem.naturalWidth, m.imagem.naturalHeight) / m.zoom / tela.clientWidth;
+      m.cx -= (e.clientX - antes[0]) * lado / m.imagem.naturalWidth;
+      m.cy -= (e.clientY - antes[1]) * lado / m.imagem.naturalHeight;
+      antes = [e.clientX, e.clientY];
+      desenharPerto(tela, m);
+    };
+    tela.onpointerup = tela.onpointercancel = () => { if (antes) { antes = null; mudouDetalhe(); } };
+    item.querySelector("button").onclick = () => { URL.revokeObjectURL(m.imagem.src); det.marcas.splice(i, 1); listarMarcas(); circulos(); passo(); mudouDetalhe(); };
+    $("marcas").append(item);
+  });
+}
+
+const pedidoDet = () => ({id: det.id, tracos: det.tracos, cliques: det.cliques, tirar: $("tirarDetalhe").checked, nome: $("nomeDetalhe").value.trim() || det.nome,
+  marcas: det.marcas.map(({x, y, raio, foto, cx, cy, zoom}) => ({x, y, raio, foto, cx, cy, zoom}))});
+
+function mudouDetalhe() {
+  det.salva = false;
+  clearTimeout(esperaDet);
+  $("salvarDetalhe").disabled = true;
+  esperaDet = setTimeout(previaDetalhes, 400);
+}
+
+async function previaDetalhes() {
+  const vez = ++vezDet;
+  if (!det.id) return;
+  avisoDet("Montando a imagem...");
+  try {
+    const {imagem} = await chamar("/api/detalhes", pedidoDet());
+    if (vez !== vezDet) return;  // chegou atrasada
+    $("previaDetalhe").src = "data:image/jpeg;base64," + imagem;
+    $("previaDetalhe").hidden = false;
+    $("salvarDetalhe").disabled = !det.marcas.length;
+    avisoDet("");
+  } catch (erro) { if (vez === vezDet) avisoDet(erro.message); }
+}
+
+async function trocarPrincipal(id, url, nome, tracos = [], cliques = []) {
+  if (det.marcas.length && !det.salva && !confirm("Os detalhes marcados ainda não foram salvos. Trocar de peça?")) return;
+  det.marcas.forEach(m => URL.revokeObjectURL(m.imagem.src));
+  det = {id, url, nome, tracos, cliques, marcas: [], salva: false};
+  $("escolherPrincipal").classList.remove("principal");
+  pendente = null;
+  $("principal").src = url;
+  $("molde").hidden = false;
+  $("nomeDetalhe").value = semExtensao(nome);
+  listarMarcas(); circulos(); passo(); mudouDetalhe();
+}
+
+async function enviarPrincipal(arquivo) {
+  try {
+    avisoDet("Enviando a foto...");
+    const {id} = await chamar("/api/foto", arquivo);
+    await trocarPrincipal(id, URL.createObjectURL(arquivo), arquivo.name);
+  } catch (erro) { avisoDet(erro.message); }
+}
+
+async function enviarPerto(arquivo) {
+  const marca = pendente;
+  if (!marca) return;
+  try {
+    avisoDet("Enviando a foto do detalhe...");
+    const {id} = await chamar("/api/foto", arquivo);
+    const imagem = await carregar(URL.createObjectURL(arquivo));
+    if (marca !== pendente) return;
+    det.marcas.push({...marca, foto: id, imagem, cx: .5, cy: .5, zoom: 1});
+    pendente = null;
+    listarMarcas(); circulos(); passo(); mudouDetalhe();
+  } catch (erro) { avisoDet(erro.message || "Não consegui abrir essa foto."); }
+}
+
+// Foto arrastada ou colada: é a da peça se ainda não há uma; senão, a do detalhe marcado.
+function receberDetalhe(arquivos) {
+  const arquivo = arquivos[0];
+  if (!arquivo) return;
+  if (!det.id) enviarPrincipal(arquivo);
+  else if (pendente) enviarPerto(arquivo);
+  else avisoDet("Primeiro clique na peça, em cima do detalhe.");
+}
+
+$("escolherPrincipal").onclick = () => $("arquivoPrincipal").click();
+$("arquivoPrincipal").onchange = async () => { const a = $("arquivoPrincipal").files[0]; if (a) await enviarPrincipal(a); $("arquivoPrincipal").value = ""; };
+$("arquivoPerto").onchange = async () => { const a = $("arquivoPerto").files[0]; if (a) await enviarPerto(a); $("arquivoPerto").value = ""; };
+$("usarAtual").onclick = () => { const f = fotos[atual]; if (f) trocarPrincipal(f.id, f.miniatura, f.titulo || f.nome, f.tracos.slice(), f.cliques.slice()); };
+$("principal").onclick = e => {
+  if (det.marcas.length >= 4) return;
+  const q = $("principal").getBoundingClientRect();
+  pendente = {x: (e.clientX - q.left) / q.width, y: (e.clientY - q.top) / q.height, raio: .06};
+  circulos(); passo();
+  $("arquivoPerto").click();  // já pede a foto de perto
+};
+$("tirarDetalhe").onchange = () => { if (det.id) mudouDetalhe(); };
+$("nomeDetalhe").onkeydown = e => { if (e.key === "Enter") e.preventDefault(); };
+$("salvarDetalhe").onclick = async () => {
+  if ($("salvarDetalhe").disabled) return;
+  $("salvarDetalhe").disabled = true;
+  try {
+    avisoDet("Salvando...");
+    const {arquivo} = await chamar("/api/detalhes/salvar", pedidoDet());
+    const link = document.createElement("a");
+    link.href = "/pronta/" + encodeURIComponent(arquivo);
+    link.download = "";
+    document.body.append(link); link.click(); link.remove();
+    det.salva = true;
+    avisoDet("✓ Imagem de detalhes salva e baixada.");
+    await listarProntas().catch(() => {});
+  } catch (erro) { avisoDet(erro.message); }
+  $("salvarDetalhe").disabled = false;
+};
+passo();
+
 $("detProntas").open = localStorage.prontas === "aberta";
 $("detProntas").ontoggle = () => { localStorage.prontas = $("detProntas").open ? "aberta" : "fechada"; };
 listarProntas().catch(erro => avisar(erro.message));
@@ -791,7 +1007,7 @@ verVersao();
 setInterval(verVersao, 60000);
 $("atualizar").onclick = () => location.reload();
 // O navegador pergunta antes de sair ou dar F5 com foto que ainda não foi salva.
-window.onbeforeunload = e => { if (fotos.some(f => !f.salva)) { e.preventDefault(); e.returnValue = ""; } };
+window.onbeforeunload = e => { if (fotos.some(f => !f.salva) || (det.marcas.length && !det.salva)) { e.preventDefault(); e.returnValue = ""; } };
 </script>
 </body>
 </html>
