@@ -1,3 +1,6 @@
+from unittest import mock
+import types
+import sys
 import unittest
 
 from PIL import Image, ImageDraw
@@ -33,6 +36,30 @@ class TestRecuperar(unittest.TestCase):
     def test_fundo_colorido_nao_muda(self):
         foto, recortada = cena((20, 60, 200, 255))
         self.assertIs(recorte.recuperar(foto, recortada), recortada)
+
+
+class Placa(unittest.TestCase):
+    def test_se_a_placa_falhar_usa_o_processador(self):
+        usados = ["DmlExecutionProvider", "CPUExecutionProvider"]
+
+        class Interna:
+            def get_providers(self):
+                return list(usados)
+
+            def set_providers(self, novos):
+                usados[:] = novos
+
+        def remove(foto, session):
+            if "DmlExecutionProvider" in usados:
+                raise RuntimeError("placa falhou")
+            return "recortada"
+
+        sessao = types.SimpleNamespace(inner_session=Interna())
+        with mock.patch.object(recorte, "_sessao", sessao), \
+                mock.patch.dict(sys.modules, {"rembg": types.SimpleNamespace(remove=remove)}), \
+                self.assertLogs(level="ERROR"):
+            self.assertEqual(recorte._remover_fundo(None), "recortada")
+        self.assertEqual(usados, ["CPUExecutionProvider"])
 
 
 if __name__ == "__main__":
