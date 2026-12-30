@@ -128,7 +128,7 @@
     background: repeating-conic-gradient(#d9d9d9 0 25%, #fff 0 50%) 0 0 / 20px 20px; }
   #palco { position: relative; width: 100%; }
   .zoom { display: flex; gap: 8px; align-items: center; }
-  #zoomValor { min-width: 52px; text-align: center; }
+  #zoomValor { min-width: 68px; }
   #mesa img, #mesa canvas { display: block; width: 100%; }
   #mesa img { opacity: .3; }
   #mesa canvas { position: absolute; inset: 0; height: 100%; touch-action: none; cursor: none; }
@@ -247,7 +247,7 @@
     <button id="voltarTraco" type="button">Desfazer</button>
     <span class="zoom">
     <button id="menosZoom" type="button" aria-label="Diminuir o zoom">−</button>
-    <span id="zoomValor">100%</span>
+    <button id="zoomValor" type="button" title="Voltar a 100%">100%</button>
     <button id="maisZoom" type="button" aria-label="Aumentar o zoom">+</button>
     </span>
   </div>
@@ -637,6 +637,7 @@ function ampliar(novo, px, py) {
 }
 $("maisZoom").onclick = () => ampliar(zoom * 1.5);
 $("menosZoom").onclick = () => ampliar(zoom / 1.5);
+$("zoomValor").onclick = () => ampliar(1);
 $("mesa").addEventListener("wheel", e => {
   e.preventDefault();
   const q = $("mesa").getBoundingClientRect();
