@@ -124,13 +124,18 @@
   .barra { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 8px; }
   .barra label { display: flex; gap: 8px; align-items: center; margin: 0; font-weight: 400; }
   .barra button[aria-pressed="true"] { background: var(--botao); border-color: var(--botao); color: #fff; }
-  #mesa { position: relative; margin: 0 auto; overflow: hidden; border: 1px solid var(--linha);
+  #mesa { margin: 0 auto; overflow: hidden; border: 1px solid var(--linha);
     background: repeating-conic-gradient(#d9d9d9 0 25%, #fff 0 50%) 0 0 / 20px 20px; }
+  #palco { position: relative; width: 100%; }
+  .zoom { display: flex; gap: 8px; align-items: center; }
+  #zoomValor { min-width: 52px; text-align: center; }
   #mesa img, #mesa canvas { display: block; width: 100%; }
   #mesa img { opacity: .3; }
   #mesa canvas { position: absolute; inset: 0; height: 100%; touch-action: none; cursor: none; }
   #mesa canvas.clicar { cursor: pointer; }
   #mesa.ocupado canvas { cursor: progress; }
+  #tamanho { accent-color: var(--botao); }
+  #ponta { background: rgb(43 99 192 / .25); }
   #ponta { position: absolute; border: 2px solid #013476; box-shadow: 0 0 0 2px #fff; border-radius: 50%;
     transform: translate(-50%, -50%); pointer-events: none; }
   dialog { background: var(--caixa); color: var(--texto); border: 1px solid var(--linha); border-radius: var(--raio); width: min(640px, 92vw); padding: 24px; }
@@ -240,8 +245,14 @@
     <button id="modoApagar" type="button" aria-pressed="false">Pincel: apagar</button>
     <label id="rotuloTamanho">Tamanho <input type="range" id="tamanho" min="1" max="12" step="0.5" value="4"></label>
     <button id="voltarTraco" type="button">Desfazer</button>
+    <span class="zoom">
+    <button id="menosZoom" type="button" aria-label="Diminuir o zoom">−</button>
+    <span id="zoomValor">100%</span>
+    <button id="maisZoom" type="button" aria-label="Aumentar o zoom">+</button>
+    </span>
   </div>
-  <div id="mesa"><img id="fantasma" alt=""><canvas id="tela" aria-label="Recorte da peça"></canvas><div id="ponta" hidden></div></div>
+  <div id="mesa"><div id="palco"><img id="fantasma" alt=""><canvas id="tela" aria-label="Recorte da peça"></canvas><div id="ponta" hidden></div></div></div>
+  <p class="ajuda">Zoom: botões − e +, ou a rodinha do mouse. Para mover a imagem ampliada, arraste com o botão direito.</p>
   <div class="acoes"><button class="principal" id="concluirPincel">Concluir</button><button id="cancelarPincel">Cancelar</button></div>
 </dialog>
 
@@ -595,7 +606,9 @@ async function abrirPincel() {
   redesenhar();
   $("caixaPincel").showModal();
   // A foto inteira precisa caber na tela, sem rolar.
-  $("mesa").style.width = `min(100%, ${62 * original.width / original.height}vh)`;
+  $("mesa").style.width = `min(100%, ${54 * original.width / original.height}vh)`;
+  $("mesa").style.aspectRatio = `${original.width} / ${original.height}`;
+  ampliar(1);
 }
 $("abrirPincel").onclick = abrirPincel;
 
@@ -603,16 +616,61 @@ function posicao(e) {
   const q = tela.getBoundingClientRect();
   return [(e.clientX - q.left) / q.width, (e.clientY - q.top) / q.height];
 }
+let zoom = 1, arrasto = null;
+const raioPincel = () => $("tamanho").value / 100 / zoom;
+
+// Amplia mantendo parado o ponto (px, py) da área visível; sem ele, o meio.
+function ampliar(novo, px, py) {
+  const mesa = $("mesa"), palco = $("palco");
+  px ??= mesa.clientWidth / 2;
+  py ??= mesa.clientHeight / 2;
+  const x = (mesa.scrollLeft + px) / palco.offsetWidth, y = (mesa.scrollTop + py) / palco.offsetHeight;
+  zoom = Math.min(Math.max(novo, 1), 6);
+  mesa.style.overflow = zoom > 1 ? "auto" : "hidden";
+  palco.style.width = zoom * 100 + "%";
+  mesa.scrollLeft = x * palco.offsetWidth - px;
+  mesa.scrollTop = y * palco.offsetHeight - py;
+  $("zoomValor").textContent = Math.round(zoom * 100) + "%";
+  $("menosZoom").disabled = zoom <= 1;
+  $("maisZoom").disabled = zoom >= 6;
+  $("ponta").hidden = true;
+}
+$("maisZoom").onclick = () => ampliar(zoom * 1.5);
+$("menosZoom").onclick = () => ampliar(zoom / 1.5);
+$("mesa").addEventListener("wheel", e => {
+  e.preventDefault();
+  const q = $("mesa").getBoundingClientRect();
+  ampliar(e.deltaY < 0 ? zoom * 1.2 : zoom / 1.2, e.clientX - q.left, e.clientY - q.top);
+}, {passive: false});
+tela.oncontextmenu = e => e.preventDefault();
+
+// Ao ajustar o tamanho, mostra o pincel no meio da imagem por um instante.
+let somePonta = null;
+function mostrarTamanho() {
+  const d = 2 * raioPincel() * tela.getBoundingClientRect().width, mesa = $("mesa");
+  Object.assign($("ponta").style, {width: d + "px", height: d + "px",
+    left: mesa.scrollLeft + mesa.clientWidth / 2 + "px", top: mesa.scrollTop + mesa.clientHeight / 2 + "px"});
+  $("ponta").hidden = false;
+  clearTimeout(somePonta);
+  somePonta = setTimeout(() => { $("ponta").hidden = true; }, 1500);
+}
+$("tamanho").oninput = $("tamanho").onpointerdown = mostrarTamanho;
 function ponta(e) {
-  const q = tela.getBoundingClientRect(), d = 2 * $("tamanho").value / 100 * q.width;
+  clearTimeout(somePonta);
+  const q = tela.getBoundingClientRect(), d = 2 * raioPincel() * q.width;
   Object.assign($("ponta").style, {width: d + "px", height: d + "px", left: e.clientX - q.left + "px", top: e.clientY - q.top + "px"});
   $("ponta").hidden = false;
 }
 tela.onpointerdown = e => {
-  if (e.button) return;
+  if (e.button) {  // botão direito ou do meio: move a imagem ampliada
+    e.preventDefault();
+    arrasto = [e.clientX + $("mesa").scrollLeft, e.clientY + $("mesa").scrollTop];
+    try { tela.setPointerCapture(e.pointerId); } catch {}
+    return;
+  }
   if (ferramenta === "area") { restaurarAqui(posicao(e)); return; }
   try { tela.setPointerCapture(e.pointerId); } catch {}
-  traco = [ferramenta, $("tamanho").value / 100, [posicao(e)]];
+  traco = [ferramenta, raioPincel(), [posicao(e)]];
   tracos.push(traco);
   aplicar(traco);
   $("voltarTraco").disabled = false;
@@ -636,6 +694,7 @@ async function restaurarAqui(ponto) {
   finally { mesa.classList.remove("ocupado"); }
 }
 tela.onpointermove = e => {
+  if (arrasto) { $("mesa").scrollLeft = arrasto[0] - e.clientX; $("mesa").scrollTop = arrasto[1] - e.clientY; return; }
   if (ferramenta === "area") return;
   ponta(e);
   if (!traco) return;
@@ -643,7 +702,7 @@ tela.onpointermove = e => {
   aplicar([traco[0], traco[1], [traco[2][traco[2].length - 1], novo]]);
   traco[2].push(novo);
 };
-tela.onpointerup = tela.onpointercancel = () => { traco = null; };
+tela.onpointerup = tela.onpointercancel = () => { traco = arrasto = null; };
 tela.onpointerleave = () => { $("ponta").hidden = true; };
 $("voltarTraco").onclick = () => { tracos.pop(); redesenhar(); };
 $("cancelarPincel").onclick = () => $("caixaPincel").close();
