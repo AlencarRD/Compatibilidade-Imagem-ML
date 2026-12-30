@@ -28,41 +28,27 @@ def _carregar():
         from rembg import new_session
 
         _sessao = new_session(MODELO)
-        _usar_placa(_sessao)
+        # A placa de vídeo mais forte (DirectML). Sem placa, o onnxruntime fica no processador.
+        try:
+            _sessao.inner_session.set_providers(
+                ["DmlExecutionProvider", "CPUExecutionProvider"],
+                [{"performance_preference": "high_performance", "device_filter": "gpu"}, {}])
+        except Exception:
+            logging.exception("Não consegui usar a placa de vídeo")
+            _sessao.inner_session.set_providers(["CPUExecutionProvider"])
     return _sessao
 
 
-def _usar_placa(sessao):
-    """Passa o recorte para a placa de vídeo, se o computador permitir (DirectML).
-
-    Entre duas placas, pede a mais forte. Se algo falhar, fica no processador.
-    """
-    try:
-        import onnxruntime
-
-        if "DmlExecutionProvider" not in onnxruntime.get_available_providers():
-            return
-        sessao.inner_session.set_providers(
-            ["DmlExecutionProvider", "CPUExecutionProvider"],
-            [{"performance_preference": "high_performance", "device_filter": "gpu"}, {}])
-    except Exception:
-        logging.exception("Não consegui usar a placa de vídeo; sigo no processador")
-        sessao.inner_session.set_providers(["CPUExecutionProvider"])
-
-
 def _remover_fundo(foto):
-    """Roda o modelo. Se a placa falhar no meio, repete no processador."""
+    """Roda o modelo. Se falhar (placa, por exemplo), repete no processador."""
     from rembg import remove
 
     sessao = _carregar()
     try:
         return remove(foto, session=sessao)
     except Exception:
-        interna = sessao.inner_session
-        if "DmlExecutionProvider" not in interna.get_providers():
-            raise
-        logging.exception("A placa de vídeo falhou; passo a usar o processador")
-        interna.set_providers(["CPUExecutionProvider"])
+        logging.exception("O recorte falhou; tento no processador")
+        sessao.inner_session.set_providers(["CPUExecutionProvider"])
         return remove(foto, session=sessao)
 
 
