@@ -45,7 +45,7 @@
 
   main { display: grid; grid-template-columns: 272px 368px minmax(0, 1fr); gap: 16px; padding: 16px; align-items: start; }
   @media (max-width: 1100px) { main { grid-template-columns: 240px minmax(0, 1fr); } #centro { grid-column: 1 / -1; } }
-  @media (max-width: 760px) { main { grid-template-columns: 1fr; } header h1 { display: none; } }
+  @media (max-width: 760px) { main { grid-template-columns: minmax(0, 1fr); } header h1 { display: none; } }
   section { background: var(--caixa); border: 1px solid var(--linha); border-radius: var(--raio); padding: 16px; }
   h2 { margin: 0 0 12px; font-size: 18px; display: flex; align-items: center; gap: 8px; color: var(--marinho); }
   h2 b { width: 28px; height: 28px; border-radius: 50%; background: var(--botao); color: #fff; font-size: 15px;
@@ -90,7 +90,7 @@
   #centro { position: relative; overflow: hidden; }
   #centro > img.folha { position: absolute; right: -16px; bottom: -24px; height: 120px; opacity: .16; transform: rotate(18deg); pointer-events: none; }
   /* a prévia acompanha a altura da tela, para o botão de salvar ficar à vista */
-  #quadro { position: relative; max-width: clamp(320px, calc(100vh - 340px), 620px); margin: 0 auto; }
+  #quadro { position: relative; max-width: min(100%, clamp(320px, calc(100vh - 340px), 620px)); margin: 0 auto; }
   #previa2 { display: block; width: 100%; border-radius: 8px; border: 1px solid var(--linha); align-self: start; }
   #quadro.duas { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; max-width: 960px; }
   #previa { display: block; width: 100%; border-radius: 8px; border: 1px solid var(--linha); }
@@ -142,7 +142,7 @@
   nav button { border-color: var(--linha); }
   nav button[aria-selected="true"] { background: var(--botao); border-color: var(--botao); color: #fff; }
   #abaDetalhes { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-  @media (max-width: 900px) { #abaDetalhes { grid-template-columns: 1fr; } }
+  @media (max-width: 900px) { #abaDetalhes { grid-template-columns: minmax(0, 1fr); } }
   #palcoDetalhe { text-align: center; }
   #molde { display: inline-block; position: relative; max-width: 100%; line-height: 0; }
   #principal { max-width: 100%; max-height: 56vh; cursor: crosshair; border: 1px solid var(--linha); border-radius: 8px; }
@@ -154,12 +154,27 @@
   #marcas label { display: block; margin: 4px 0 0; font-weight: 400; font-size: 13px; }
   #marcas input { width: 100%; accent-color: var(--botao); }
   #marcas button { min-height: 32px; padding: 2px 8px; font-size: 14px; }
-  #previaDetalhe { display: block; width: 100%; max-width: clamp(320px, calc(100vh - 260px), 620px); margin: 0 auto; border: 1px solid var(--linha); border-radius: 8px; }
+  #previaDetalhe { display: block; width: 100%; max-width: min(100%, clamp(320px, calc(100vh - 260px), 620px)); margin: 0 auto; border: 1px solid var(--linha); border-radius: 8px; }
   dialog { background: var(--caixa); color: var(--texto); border: 1px solid var(--linha); border-radius: var(--raio); width: min(640px, 92vw); padding: 24px; }
   dialog::backdrop { background: rgb(1 36 84 / .55); }
   dialog p { margin-top: 0; }
   footer { text-align: center; padding: 8px 16px 24px; }
   footer img { height: 32px; opacity: .75; }
+  #salvas img { display: block; width: 100%; border: 1px solid var(--linha); border-radius: 8px; -webkit-touch-callout: default; }
+  #salvas a { display: block; text-align: center; padding: 12px; color: var(--marinho); font-weight: 600; }
+  @media (max-width: 600px) {
+    main { padding: 8px; gap: 8px; } section { padding: 12px; } nav { padding: 8px 8px 0; }
+    header { padding: 8px 12px; gap: 12px; } header img.logo { height: 36px; } header img.roda { display: none; }
+    #quadro.duas { grid-template-columns: minmax(0, 1fr); }
+    dialog { padding: 12px; width: 96vw; }
+    #marcas li { width: calc(50% - 6px); } #marcas canvas { width: 100%; height: auto; aspect-ratio: 1; }
+  }
+  /* celular e tablet */
+  @media (pointer: coarse) {
+    .so-mouse, .atalhos { display: none !important; }
+    button { min-height: 44px; } #fotos .tirar { min-width: 44px; } input[type=range] { min-height: 32px; }
+    #principal, #marcas canvas, #mesa { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+  }
 </style>
 </head>
 <body>
@@ -185,9 +200,9 @@
     <h2 id="t1"><b>1</b> Fotos</h2>
     <div id="soltar">
       <button class="principal cheio" id="adicionar">Adicionar fotos</button>
-      <small>ou arraste para a página, ou cole com <kbd>Ctrl</kbd> <kbd>V</kbd></small>
+      <small class="so-mouse">ou arraste para a página, ou cole com <kbd>Ctrl</kbd> <kbd>V</kbd></small>
     </div>
-    <input type="file" id="arquivos" accept=".jpg,.jpeg,.png,.webp,.bmp" multiple hidden>
+    <input type="file" id="arquivos" accept="image/jpeg,image/png,image/webp,image/bmp" multiple hidden>
     <ul id="fotos"></ul>
     <button class="cheio" id="varios" hidden>Colar vários títulos</button>
     <button class="cheio discreto" id="limparLista" hidden>Limpar lista</button>
@@ -257,8 +272,8 @@
       <button class="principal" id="escolherPrincipal">Escolher a foto da peça</button>
       <button id="usarAtual" hidden>Usar a foto da outra aba</button>
     </div>
-    <input type="file" id="arquivoPrincipal" accept=".jpg,.jpeg,.png,.webp,.bmp" hidden>
-    <input type="file" id="arquivoPerto" accept=".jpg,.jpeg,.png,.webp,.bmp" hidden>
+    <input type="file" id="arquivoPrincipal" accept="image/jpeg,image/png,image/webp,image/bmp" hidden>
+    <input type="file" id="arquivoPerto" accept="image/jpeg,image/png,image/webp,image/bmp" hidden>
     <div id="palcoDetalhe"><div id="molde" hidden><img id="principal" alt="Foto da peça: clique onde está o detalhe"></div></div>
     <ul id="marcas"></ul>
     <label class="opcao"><input type="checkbox" id="tirarDetalhe" checked> Tirar o fundo da foto da peça</label>
@@ -282,6 +297,13 @@
   <div class="acoes"><button class="principal" id="aplicar">Aplicar títulos</button><button id="cancelar">Cancelar</button></div>
 </dialog>
 
+<dialog id="caixaSalvas" aria-labelledby="tSalvas">
+  <h2 id="tSalvas">Imagem salva</h2>
+  <p><b>Toque e segure na imagem</b> e escolha salvar em Fotos (ou na galeria).</p>
+  <div id="salvas"></div>
+  <div class="acoes"><button class="principal" id="fecharSalvas">Fechar</button></div>
+</dialog>
+
 <dialog id="caixaPincel" aria-labelledby="tPincel">
   <h2 id="tPincel">Ajustar o recorte</h2>
   <p id="instrucao"></p>
@@ -298,7 +320,7 @@
     </span>
   </div>
   <div id="mesa"><div id="palco"><img id="fantasma" alt=""><canvas id="tela" aria-label="Recorte da peça"></canvas><div id="ponta" hidden></div></div></div>
-  <p class="ajuda">Zoom: botões − e +, ou a rodinha do mouse. Para mover a imagem ampliada, arraste com o botão direito.</p>
+  <p class="ajuda" id="ajudaZoom">Zoom: botões − e +, ou a rodinha do mouse. Para mover a imagem ampliada, arraste com o botão direito.</p>
   <div class="acoes"><button class="principal" id="concluirPincel">Concluir</button><button id="cancelarPincel">Cancelar</button></div>
 </dialog>
 
@@ -650,6 +672,7 @@ async function abrirPincel() {
   tela.height = reserva.height = original.height;
   $("fantasma").src = original.src;
   tracos = f.tracos.slice();
+  dedos.clear(); gesto = toque = traco = arrasto = null;
   modo("area");
   redesenhar();
   $("caixaPincel").showModal();
@@ -710,7 +733,30 @@ function ponta(e) {
   Object.assign($("ponta").style, {width: d + "px", height: d + "px", left: e.clientX - q.left + "px", top: e.clientY - q.top + "px"});
   $("ponta").hidden = false;
 }
+// Dedos: um pinta (ou toca para restaurar); dois aproximam e movem.
+const dedos = new Map();
+let gesto = null, toque = null;
+const medir = () => {
+  const [a, b] = [...dedos.values()];
+  return {x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2, abertura: Math.hypot(a[0] - b[0], a[1] - b[1]) || 1};
+};
 tela.onpointerdown = e => {
+  if (e.pointerType === "touch") {
+    e.preventDefault();
+    dedos.set(e.pointerId, [e.clientX, e.clientY]);
+    try { tela.setPointerCapture(e.pointerId); } catch {}
+    if (dedos.size > 1) {  // o segundo dedo cancela o risco que o primeiro começou
+      if (traco) { tracos.pop(); traco = null; redesenhar(); }
+      toque = null;
+      $("ponta").hidden = true;
+      if (dedos.size === 2) gesto = medir();
+      return;
+    }
+    if (ferramenta === "area") {  // só restaura se soltar sem arrastar
+      toque = {x: e.clientX, y: e.clientY, esquerda: $("mesa").scrollLeft, topo: $("mesa").scrollTop, moveu: false};
+      return;
+    }
+  }
   if (e.button) {  // botão direito ou do meio: move a imagem ampliada
     e.preventDefault();
     arrasto = [e.clientX + $("mesa").scrollLeft, e.clientY + $("mesa").scrollTop];
@@ -743,6 +789,24 @@ async function restaurarAqui(ponto) {
   finally { mesa.classList.remove("ocupado"); }
 }
 tela.onpointermove = e => {
+  if (dedos.has(e.pointerId)) {
+    dedos.set(e.pointerId, [e.clientX, e.clientY]);
+    const mesa = $("mesa");
+    if (gesto && dedos.size === 2) {
+      const agora = medir(), q = mesa.getBoundingClientRect();
+      mesa.scrollLeft -= agora.x - gesto.x;
+      mesa.scrollTop -= agora.y - gesto.y;
+      ampliar(zoom * agora.abertura / gesto.abertura, agora.x - q.left, agora.y - q.top);
+      gesto = agora;
+      return;
+    }
+    if (toque) {
+      const dx = e.clientX - toque.x, dy = e.clientY - toque.y;
+      toque.moveu = toque.moveu || Math.hypot(dx, dy) > 10;
+      if (toque.moveu) { mesa.scrollLeft = toque.esquerda - dx; mesa.scrollTop = toque.topo - dy; }
+      return;
+    }
+  }
   if (arrasto) { $("mesa").scrollLeft = arrasto[0] - e.clientX; $("mesa").scrollTop = arrasto[1] - e.clientY; return; }
   if (ferramenta === "area") return;
   ponta(e);
@@ -751,7 +815,15 @@ tela.onpointermove = e => {
   aplicar([traco[0], traco[1], [traco[2][traco[2].length - 1], novo]]);
   traco[2].push(novo);
 };
-tela.onpointerup = tela.onpointercancel = () => { traco = arrasto = null; };
+tela.onpointerup = tela.onpointercancel = e => {
+  if (dedos.delete(e.pointerId)) {
+    if (dedos.size < 2) gesto = null;
+    if (toque && !toque.moveu && e.type === "pointerup") restaurarAqui(posicao(e));
+    toque = null;
+    $("ponta").hidden = true;
+  }
+  traco = arrasto = null;
+};
 tela.onpointerleave = () => { $("ponta").hidden = true; };
 $("voltarTraco").onclick = () => { tracos.pop(); redesenhar(); };
 $("cancelarPincel").onclick = () => $("caixaPincel").close();
@@ -774,25 +846,35 @@ async function listarProntas() {
     const curto = nome.slice(11).replace(/_[0-9a-f]{6}\.jpg$/, "");
     const parte = curto.match(/_(\d)de(\d)$/);  // quando a imagem saiu em duas fotos
     link.textContent = "⬇ " + (titulos[nome] ? titulos[nome] + (parte ? ` (foto ${parte[1]} de ${parte[2]})` : "") : curto);
+    if (noToque) link.onclick = e => { e.preventDefault(); entregar([nome]); };
     $("prontas").append(link);
   }
 }
 
-async function salvar(f) {
-  const {arquivos, novos} = await chamar("/api/salvar", pedido(f));
+// Celular e tablet: a tela principal é de toque.
+const noToque = matchMedia("(pointer: coarse)").matches;
+if (noToque) $("ajudaZoom").textContent = "Abra ou feche dois dedos para o zoom e arraste com os dois para mover a imagem.";
+
+// No computador a imagem é baixada. No celular e no tablet ela aparece na tela,
+// porque baixar manda para "Arquivos" e nem sempre deixa baixar duas seguidas.
+function entregar(arquivos) {
+  if (!arquivos.length) return;
+  if (noToque) $("salvas").textContent = "";
   for (const arquivo of arquivos) {
     const link = document.createElement("a");
     link.href = "/pronta/" + encodeURIComponent(arquivo);
     link.download = "";
-    document.body.append(link);
-    link.click();
-    link.remove();
+    if (noToque) {
+      link.textContent = "⬇ Baixar como arquivo";
+      $("salvas").append(Object.assign(new Image(), {src: link.href, alt: "Imagem pronta"}), link);
+    } else { document.body.append(link); link.click(); link.remove(); }
   }
-  return novos;
+  if (noToque && !$("caixaSalvas").open) $("caixaSalvas").showModal();
 }
+$("fecharSalvas").onclick = () => $("caixaSalvas").close();
 
 async function salvarFotos(escolhidas) {
-  const falhas = [], novos = [];
+  const falhas = [], novos = [], arquivos = [];
   let salvas = 0;
   clearTimeout(espera);
   $("salvar").disabled = $("salvarTodas").disabled = true;
@@ -805,17 +887,20 @@ async function salvarFotos(escolhidas) {
         if (escolhidas.length > 1) throw new Error("há aviso (Corrigir ou Ignorar)");
         if (!confirm("Há avisos sobre esta lista:\n\n" + avisos.join("\n") + "\n\nSalvar mesmo assim?")) continue;
       }
-      novos.push(...await salvar(f));
+      const feita = await chamar("/api/salvar", pedido(f));
+      novos.push(...feita.novos);
+      if (noToque) arquivos.push(...feita.arquivos); else entregar(feita.arquivos);
       f.salva = true;
       salvas++;
     } catch (erro) { falhas.push(f.nome + ": " + erro.message); }
   }
   $("salvar").disabled = $("salvarTodas").disabled = false;
   await listarProntas().catch(() => {});
+  if (noToque) entregar(arquivos);
   // Depois de salvar uma, já passa para a próxima que falta.
   const proxima = escolhidas.length === 1 && salvas ? fotos.findIndex(f => !f.salva) : -1;
   if (proxima >= 0) { await selecionar(proxima); $("titulo").focus(); } else desenharLista();
-  avisar((salvas ? `✓ ${salvas} foto(s) salva(s) e baixada(s).` : "") + (novos.length ? "\nNovo no banco: " + novos.join(", ") : "")
+  avisar((salvas ? `✓ ${salvas} foto(s) salva(s).` : "") + (novos.length ? "\nNovo no banco: " + novos.join(", ") : "")
          + (falhas.length ? "\nNão salvas:\n" + falhas.join("\n") : ""));
 }
 
@@ -978,12 +1063,9 @@ $("salvarDetalhe").onclick = async () => {
   try {
     avisoDet("Salvando...");
     const {arquivo} = await chamar("/api/detalhes/salvar", pedidoDet());
-    const link = document.createElement("a");
-    link.href = "/pronta/" + encodeURIComponent(arquivo);
-    link.download = "";
-    document.body.append(link); link.click(); link.remove();
+    entregar([arquivo]);
     det.salva = true;
-    avisoDet("✓ Imagem de detalhes salva e baixada.");
+    avisoDet("✓ Imagem de detalhes salva.");
     await listarProntas().catch(() => {});
   } catch (erro) { avisoDet(erro.message); }
   $("salvarDetalhe").disabled = false;
