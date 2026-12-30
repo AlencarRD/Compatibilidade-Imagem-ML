@@ -19,13 +19,16 @@ class Detalhes(unittest.TestCase):
         marcas = [marca(0.2, 0.2, (0, 200, 0, 255)), marca(0.2, 0.8, (0, 0, 200, 255)),
                   marca(0.8, 0.8, (200, 200, 0, 255)), marca(0.5, 0.5, (0, 200, 200, 255))]
         for n in range(5):
-            pronta = detalhes.montar(self.peca, marcas[:n])
+            pronta = detalhes.montar(self.peca, marcas[:n], True)
             self.assertEqual(pronta.size, (imagem.TAMANHO, imagem.TAMANHO))
-            (x, y, _, _), _, _ = detalhes.planejar(self.peca, detalhes.LAYOUTS[n])
+            (x, y, _, _), _ = detalhes.planejar(self.peca, detalhes.LAYOUTS[n], True)
             self.assertEqual(pronta.getpixel((x + 8, y + 8)), detalhes.VERMELHO)  # caixa "DETALHES"
-            lugares = detalhes.LAYOUTS[n]
-            cores = {pronta.getpixel((x, y)) for x, y, _ in lugares}
+            cores = {pronta.getpixel((x, y)) for x, y, _ in detalhes.LAYOUTS[n]}
             self.assertEqual(cores, {m["foto"].getpixel((0, 0))[:3] for m in marcas[:n]})
+
+    def test_sem_o_texto_nao_ha_caixa_vermelha(self):
+        cores = detalhes.montar(self.peca, []).getcolors(imagem.TAMANHO ** 2)
+        self.assertNotIn(detalhes.VERMELHO, [cor for _, cor in cores])
 
     def test_cada_detalhe_vai_para_o_lugar_mais_perto(self):
         pronta = detalhes.montar(self.peca, [marca(0.9, 0.9, (0, 200, 0, 255)),
@@ -34,22 +37,24 @@ class Detalhes(unittest.TestCase):
         self.assertEqual(pronta.getpixel((900, 945)), (0, 200, 0))
 
     def test_nada_fica_em_cima_de_nada(self):
-        def cruza(a, b):
-            return a[0] < b[2] and a[2] > b[0] and a[1] < b[3] and a[3] > b[1]
+        logo, (lx, ly) = imagem.logo()
+        caixa_logo = (lx, ly, lx + logo.width, ly + logo.height)
         for formato in ((900, 600), (1200, 400), (400, 1000)):
             peca = Image.new("RGBA", formato, (60, 60, 60, 255))
             for n in range(5):
-                lugares = detalhes.LAYOUTS[n]
-                titulo, logo, (w, h, x, y) = detalhes.planejar(peca, lugares)
-                parte = (x, y, x + w, y + h)
-                self.assertFalse(cruza(parte, titulo), (formato, n))
-                self.assertTrue(detalhes._livre_de(titulo, lugares))
-                if logo:
-                    caixa = (*logo, logo[0] + 270, logo[1] + detalhes._logo(1).height)
-                    self.assertFalse(cruza(parte, caixa) or cruza(titulo, caixa), (formato, n))
-                for cx, cy, d in lugares:
-                    perto = (min(max(cx, x), x + w), min(max(cy, y), y + h))
-                    self.assertGreaterEqual((perto[0] - cx) ** 2 + (perto[1] - cy) ** 2, (d / 2) ** 2)
+                for texto in (False, True):
+                    lugares = detalhes.LAYOUTS[n]
+                    titulo, (w, h, x, y) = detalhes.planejar(peca, lugares, texto)
+                    parte = (x, y, x + w, y + h)
+                    self.assertFalse(detalhes._cruzam(parte, caixa_logo), (formato, n))
+                    self.assertEqual(titulo is not None, texto)
+                    if titulo:
+                        self.assertFalse(detalhes._cruzam(parte, titulo), (formato, n))
+                        self.assertFalse(detalhes._cruzam(titulo, caixa_logo), (formato, n))
+                        self.assertTrue(detalhes._livre_de(titulo, lugares))
+                    for cx, cy, d in lugares:
+                        perto = (min(max(cx, x), x + w), min(max(cy, y), y + h))
+                        self.assertGreaterEqual((perto[0] - cx) ** 2 + (perto[1] - cy) ** 2, (d / 2) ** 2)
 
     def test_enquadrar_nao_sai_da_foto(self):
         foto = Image.new("RGBA", (600, 400))

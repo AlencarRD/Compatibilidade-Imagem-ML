@@ -246,7 +246,7 @@ def salvar(pedido):
 
 
 def _imagem_de_detalhes(pedido):
-    """Monta a imagem de detalhes a partir do que a aba "Detalhes" mandou."""
+    """Monta a imagem de detalhes a partir do que a aba "Edição" mandou."""
     caminho = _foto(pedido.get("id"))
     marcas = []
     for m in pedido.get("marcas", [])[:detalhes.MAXIMO]:
@@ -262,7 +262,7 @@ def _imagem_de_detalhes(pedido):
             peca = sobras.pintar(peca, imagem.abrir_foto(caminho), tracos)
     else:
         peca = imagem.abrir_foto(caminho)
-    return detalhes.montar(peca, marcas)
+    return detalhes.montar(peca, marcas, bool(pedido.get("texto")))
 
 
 def previa_detalhes(pedido):
@@ -272,16 +272,14 @@ def previa_detalhes(pedido):
 
 
 def salvar_detalhes(pedido):
-    if not pedido.get("marcas"):
-        raise Recusado("Marque pelo menos um detalhe.")
     nome = re.sub(r"[^\w -]", "", str(pedido.get("nome", ""))).strip()[:60] or "foto"
     with _trabalho:
         pronta = _imagem_de_detalhes(pedido)
         PRONTAS.mkdir(exist_ok=True)
-        arquivo = PRONTAS / f"{date.today()}_{nome}_detalhes_{uuid.uuid4().hex[:6]}.jpg"
+        arquivo = PRONTAS / f"{date.today()}_{nome}_edicao_{uuid.uuid4().hex[:6]}.jpg"
         arquivo.write_bytes(_jpeg(pronta, 95))
         dela = str(pedido.get("nome", "")).strip()[:200] or "foto"
-        arquivo.with_suffix(".txt").write_text(f"{dela} (detalhes)", encoding="utf-8")
+        arquivo.with_suffix(".txt").write_text(f"{dela} (edição)", encoding="utf-8")
     return {"arquivo": arquivo.name}
 
 

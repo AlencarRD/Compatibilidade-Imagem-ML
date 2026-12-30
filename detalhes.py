@@ -1,4 +1,4 @@
-"""Monta a imagem de detalhes de peça usada.
+"""Monta a imagem da aba Edição.
 
 A peça fica no meio; cada detalhe marcado ganha um círculo vermelho na peça,
 ligado por duas linhas a um círculo grande com a foto de perto.
@@ -13,11 +13,10 @@ import imagem
 MAXIMO = 4
 VERMELHO = (239, 65, 54)
 ESCALA = 2  # desenha no dobro e reduz no fim, para círculos e linhas ficarem lisos
-# A caixa "DETALHES" e a logo mudam de lugar quando isso deixa a peça maior.
-# A primeira opção de cada lista é a preferida (à direita, em cima).
+# O texto "DETALHES" é opcional. Ele vai para o lugar que deixa a peça maior;
+# o primeiro da lista é o preferido. A logo fica sempre como nas compatibilidades.
 TITULO = (500, 175)  # largura e altura da caixa
-CANTOS_TITULO = [(660, 40), (40, 40), (350, 40), (660, 985), (350, 985), (40, 985)]
-LOGO_LARGURA = 270
+CANTOS_TITULO = [(40, 40), (300, 40), (660, 165), (660, 985), (350, 985), (40, 985)]
 GRADE = 4  # o encaixe é calculado numa imagem 4 vezes menor, para ser rápido
 
 # Para cada quantidade, os lugares (x, y, diâmetro) dos detalhes.
@@ -30,24 +29,6 @@ LAYOUTS = {
 }
 
 
-def _logo(escala):
-    """A logo da Skina no tamanho dela (None se o arquivo não existir)."""
-    if not imagem.LOGO.exists():
-        return None
-    logo = Image.open(imagem.LOGO).convert("RGBA")
-    largura = LOGO_LARGURA * escala
-    return logo.resize((largura, round(largura * logo.height / logo.width)), Image.LANCZOS)
-
-
-def _opcoes_da_logo(titulo, altura):
-    """Onde a logo pode ficar, em ordem de preferência, para uma posição do título."""
-    x1, y1, x2, y2 = titulo
-    junto = [(x1 + (x2 - x1 - LOGO_LARGURA) // 2 + 115, y2 + 20 if y1 < 600 else y1 - altura - 20),
-             (x1 - LOGO_LARGURA - 15, y1 + 40), (x2 + 15, y1 + 40)]
-    baixo = 1170 - altura
-    return junto + [(890, 50), (40, 50), (465, 50), (465, baixo), (40, baixo), (890, baixo)]
-
-
 def _livre_de(retangulo, lugares, folga=12):
     """O retângulo está dentro da imagem e não encosta em nenhum círculo?"""
     x1, y1, x2, y2 = retangulo
@@ -55,6 +36,10 @@ def _livre_de(retangulo, lugares, folga=12):
         return False
     return all(math.dist((x, y), (min(max(x, x1), x2), min(max(y, y1), y2))) >= d / 2 + folga
                for x, y, d in lugares)
+
+
+def _cruzam(a, b):
+    return a[0] < b[2] and a[2] > b[0] and a[1] < b[3] and a[3] > b[1]
 
 
 def _maior_encaixe(silhueta, ocupado):
@@ -80,51 +65,42 @@ def _maior_encaixe(silhueta, ocupado):
     return melhor
 
 
-def planejar(peca, lugares):
-    """Escolhe onde ficam o título, a logo e a peça.
+def planejar(peca, lugares, texto=False):
+    """Escolhe onde ficam o texto "DETALHES" (se houver) e a peça.
 
-    Devolve (título, logo ou None, (largura, altura, x, y) da peça), em 1200 pontos.
+    Devolve (caixa do texto ou None, (largura, altura, x, y) da peça), em 1200 pontos.
     """
-    logo = _logo(1)
-    altura_logo = logo.height if logo else 0
+    logo, lugar = imagem.logo()
+    caixa_logo = (*lugar, lugar[0] + logo.width, lugar[1] + logo.height) if logo else None
     lado = imagem.TAMANHO // GRADE
     silhueta = peca.getchannel("A").point(lambda v: 255 if v > 18 else 0)
     silhueta.thumbnail((600, 600))
     encolher = lambda r: [round(v / GRADE) for v in r]
+    com_folga = lambda r, f: (r[0] - f, r[1] - f, r[2] + f, r[3] + f)
 
     base = Image.new("L", (lado, lado), 255)  # 255 = a peça não pode entrar aqui
     desenho = ImageDraw.Draw(base)
     desenho.rectangle(encolher((30, 30, 1170, 1170)), fill=0)
+    if caixa_logo:
+        desenho.rectangle(encolher(com_folga(caixa_logo, 12)), fill=255)
     for x, y, d in lugares:
         raio = d / 2 + 30
         desenho.ellipse(encolher((x - raio, y - raio, x + raio, y + raio)), fill=255)
 
     melhor = None
-    for x, y in CANTOS_TITULO:
-        titulo = (x, y, x + TITULO[0], y + TITULO[1])
-        if not _livre_de(titulo, lugares):
-            continue
-        opcoes = [None]
-        if logo:
-            opcoes = []
-            for lx, ly in _opcoes_da_logo(titulo, altura_logo):
-                caixa = (lx, ly, lx + LOGO_LARGURA, ly + altura_logo)
-                sobre_titulo = (caixa[0] < titulo[2] + 10 and caixa[2] > titulo[0] - 10
-                                and caixa[1] < titulo[3] + 10 and caixa[3] > titulo[1] - 10)
-                if _livre_de(caixa, lugares) and not sobre_titulo:
-                    opcoes.append((lx, ly))
-        for lugar_logo in opcoes:
+    for canto in CANTOS_TITULO if texto else [None]:
+        titulo, ocupado = None, base
+        if canto:
+            titulo = (*canto, canto[0] + TITULO[0], canto[1] + TITULO[1])
+            if not _livre_de(titulo, lugares) or caixa_logo and _cruzam(titulo, caixa_logo):
+                continue
             ocupado = base.copy()
-            desenho = ImageDraw.Draw(ocupado)
-            desenho.rectangle(encolher((titulo[0] - 20, titulo[1] - 20, titulo[2] + 20, titulo[3] + 20)), fill=255)
-            if lugar_logo:
-                lx, ly = lugar_logo
-                desenho.rectangle(encolher((lx - 12, ly - 12, lx + LOGO_LARGURA + 12, ly + altura_logo + 12)), fill=255)
-            encaixe = _maior_encaixe(silhueta, ocupado)
-            # Só sai da posição preferida se a peça ganhar pelo menos 5% de área.
-            if encaixe and (not melhor or encaixe[0] * encaixe[1] > melhor[3] * 1.05):
-                melhor = (titulo, lugar_logo, tuple(v * GRADE for v in encaixe), encaixe[0] * encaixe[1])
-    return melhor[:3]
+            ImageDraw.Draw(ocupado).rectangle(encolher(com_folga(titulo, 20)), fill=255)
+        encaixe = _maior_encaixe(silhueta, ocupado)
+        # Só sai do lugar preferido se a peça ganhar pelo menos 5% de área.
+        if encaixe and (not melhor or encaixe[0] * encaixe[1] > melhor[2] * 1.05):
+            melhor = (titulo, tuple(v * GRADE for v in encaixe), encaixe[0] * encaixe[1])
+    return melhor[:2]
 
 
 def enquadrar(foto, cx, cy, zoom):
@@ -155,16 +131,17 @@ def _linhas(desenho, c1, r1, c2, r2):
                      fill=VERMELHO, width=5 * ESCALA)
 
 
-def montar(peca, marcas):
+def montar(peca, marcas, texto=False):
     """peca: foto principal (RGBA). marcas: até 4 dicionários com
-    x, y, raio (de 0 a 1 na foto principal), foto, cx, cy e zoom."""
+    x, y, raio (de 0 a 1 na foto principal), foto, cx, cy e zoom.
+    texto: escreve "DETALHES" na imagem."""
     marcas = marcas[:MAXIMO]
     lugares = LAYOUTS[len(marcas)]
     tela = Image.new("RGB", (imagem.TAMANHO * ESCALA,) * 2, imagem.BRANCO)
 
     caixa = imagem.caixa_util(peca)
     util = peca.crop(caixa)
-    caixa_titulo, lugar_logo, posicao = planejar(util, lugares)
+    caixa_titulo, posicao = planejar(util, lugares, texto)
     w, h, px, py = (v * ESCALA for v in posicao)
     menor = util.resize((w, h), Image.LANCZOS)
     tela.paste(menor, (px, py), menor)
@@ -194,12 +171,13 @@ def montar(peca, marcas):
         tela.paste(fundo.convert("RGB"), canto, mascara)
         desenho.ellipse((*canto, canto[0] + d, canto[1] + d), outline=VERMELHO, width=8 * ESCALA)
 
-    if lugar_logo:
-        logo = _logo(ESCALA)
-        tela.paste(logo, (lugar_logo[0] * ESCALA, lugar_logo[1] * ESCALA), logo)
+    logo, lugar = imagem.logo(ESCALA)
+    if logo:
+        tela.paste(logo, lugar, logo)
 
-    titulo = tuple(v * ESCALA for v in caixa_titulo)
-    desenho.rectangle(titulo, fill=VERMELHO)
-    desenho.text(((titulo[0] + titulo[2]) // 2, (titulo[1] + titulo[3]) // 2), "DETALHES",
-                 font=imagem._fonte(108 * ESCALA, "Bold Condensed"), fill=(0, 0, 0), anchor="mm")
+    if caixa_titulo:
+        titulo = tuple(v * ESCALA for v in caixa_titulo)
+        desenho.rectangle(titulo, fill=VERMELHO)
+        desenho.text(((titulo[0] + titulo[2]) // 2, (titulo[1] + titulo[3]) // 2), "DETALHES",
+                     font=imagem._fonte(108 * ESCALA, "Bold Condensed"), fill=(0, 0, 0), anchor="mm")
     return tela.resize((imagem.TAMANHO, imagem.TAMANHO), Image.LANCZOS)

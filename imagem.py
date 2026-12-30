@@ -199,12 +199,20 @@ def ponto_na_foto(foto, x, y, linhas=(), formato="auto"):
             int(caixa[1] + (y - py) * (caixa[3] - caixa[1]) / h))
 
 
+def logo(escala=1):
+    """A logo no tamanho e no lugar (canto de cima, à direita) usados nas imagens."""
+    if not LOGO.exists():
+        return None, None
+    figura = Image.open(LOGO).convert("RGBA")
+    figura = figura.resize((320 * escala, round(320 * escala * figura.height / figura.width)), Image.LANCZOS)
+    return figura, (850 * escala, 22 * escala)
+
+
 def _tela():
     tela = Image.new("RGB", (TAMANHO, TAMANHO), BRANCO)
-    if LOGO.exists():
-        logo = Image.open(LOGO).convert("RGBA")
-        logo = logo.resize((320, round(320 * logo.height / logo.width)), Image.LANCZOS)
-        tela.paste(logo, (850, 22), logo)
+    figura, lugar = logo()
+    if figura:
+        tela.paste(figura, lugar, figura)
     return tela
 
 

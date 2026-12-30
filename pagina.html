@@ -123,7 +123,7 @@
   #caixaPincel h2 { margin-top: 0; }
   .barra { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 8px; }
   .barra label { display: flex; gap: 8px; align-items: center; margin: 0; font-weight: 400; }
-  .barra button[aria-pressed="true"] { background: var(--botao); border-color: var(--botao); color: #fff; }
+  .barra button[aria-pressed="true"], #textoDetalhe[aria-pressed="true"] { background: var(--botao); border-color: var(--botao); color: #fff; }
   #mesa { margin: 0 auto; overflow: hidden; border: 1px solid var(--linha);
     background: repeating-conic-gradient(#d9d9d9 0 25%, #fff 0 50%) 0 0 / 20px 20px; }
   #palco { position: relative; width: 100%; }
@@ -196,7 +196,7 @@
 
 <nav aria-label="Funções">
   <button id="irCompat" type="button" aria-selected="true">Compatibilidade</button>
-  <button id="irDetalhes" type="button" aria-selected="false">Detalhes da peça</button>
+  <button id="irDetalhes" type="button" aria-selected="false">Edição</button>
 </nav>
 
 <main id="abaCompat">
@@ -270,11 +270,13 @@
 
 <main id="abaDetalhes" hidden>
   <section aria-labelledby="d1">
-    <h2 id="d1">Marque os detalhes</h2>
+    <h2 id="d1">Edite a foto</h2>
     <p class="ajuda" id="passo"></p>
     <div class="acoes">
       <button class="principal" id="escolherPrincipal">Escolher a foto da peça</button>
       <button id="usarAtual" hidden>Usar a foto da outra aba</button>
+      <button id="textoDetalhe" type="button" aria-pressed="false" hidden></button>
+      <button id="abrirPincelDet" type="button" hidden>Restaurar partes apagadas</button>
     </div>
     <input type="file" id="arquivoPrincipal" accept="image/jpeg,image/png,image/webp,image/bmp" hidden>
     <input type="file" id="arquivoPerto" accept="image/jpeg,image/png,image/webp,image/bmp" hidden>
@@ -287,7 +289,7 @@
   </section>
   <section aria-labelledby="d2">
     <h2 id="d2">Confira e salve</h2>
-    <img id="previaDetalhe" alt="Prévia da imagem de detalhes" hidden>
+    <img id="previaDetalhe" alt="Prévia da imagem editada" hidden>
     <div class="acoes"><button class="principal" id="salvarDetalhe" disabled>Salvar e baixar</button></div>
     <p id="avisoDetalhe" role="status" class="ajuda"></p>
   </section>
@@ -659,12 +661,14 @@ $("modoClicar").onclick = () => modo("area");
 $("modoRestaurar").onclick = () => modo(false);
 $("modoApagar").onclick = () => modo(true);
 
-async function abrirPincel() {
-  const f = fotos[atual];
+let alvo = null;  // o que está sendo ajustado: uma foto da lista ou a peça da aba Edição
+const pedidoAlvo = () => alvo === det ? pedidoDet() : pedido(alvo);
+async function abrirPincel(f = fotos[atual], botao = $("abrirPincel")) {
   if (!f) return;
-  $("abrirPincel").disabled = true;
+  alvo = f;
+  botao.disabled = true;
   try {
-    const dados = await chamar("/api/recorte", pedido(f));
+    const dados = await chamar("/api/recorte", pedidoAlvo());
     original = await carregar("data:image/jpeg;base64," + dados.original);
     base = await carregar("data:image/png;base64," + dados.recorte);
     areas = new Map();
@@ -672,7 +676,7 @@ async function abrirPincel() {
     for (const [i, png] of dados.areas.entries())
       if (png) areas.set(cliques[i], await carregar("data:image/png;base64," + png));
   } catch (erro) { avisar(erro.message || "Não consegui abrir o pincel."); return; }
-  finally { $("abrirPincel").disabled = false; }
+  finally { botao.disabled = false; }
   tela.width = reserva.width = original.width;
   tela.height = reserva.height = original.height;
   $("fantasma").src = original.src;
@@ -686,7 +690,8 @@ async function abrirPincel() {
   $("mesa").style.aspectRatio = `${original.width} / ${original.height}`;
   ampliar(1);
 }
-$("abrirPincel").onclick = abrirPincel;
+$("abrirPincel").onclick = () => abrirPincel();
+$("abrirPincelDet").onclick = () => abrirPincel(det, $("abrirPincelDet"));
 
 function posicao(e) {
   const q = tela.getBoundingClientRect();
@@ -776,12 +781,12 @@ tela.onpointerdown = e => {
   $("voltarTraco").disabled = false;
 };
 async function restaurarAqui(ponto) {
-  const mesa = $("mesa"), f = fotos[atual];
+  const mesa = $("mesa");
   if (mesa.classList.contains("ocupado")) return;
   mesa.classList.add("ocupado");
   $("instrucao").textContent = "Restaurando...";
   try {
-    const {area} = await chamar("/api/regiao", {...pedido(f), ponto});
+    const {area} = await chamar("/api/regiao", {...pedidoAlvo(), ponto});
     if (area) {
       const t = ["area", 0, [ponto]];
       areas.set(t, await carregar("data:image/png;base64," + area));
@@ -833,13 +838,13 @@ tela.onpointerleave = () => { $("ponta").hidden = true; };
 $("voltarTraco").onclick = () => { tracos.pop(); redesenhar(); };
 $("cancelarPincel").onclick = () => $("caixaPincel").close();
 $("concluirPincel").onclick = () => {
-  const f = fotos[atual];
+  const f = alvo;
   $("caixaPincel").close();
   if (!f || JSON.stringify(f.tracos) === JSON.stringify(tracos)) return;
   f.tracos = tracos.slice();
   f.salva = false;
-  desenharLista();
-  mostrar();
+  if (f === det) mudouDetalhe();
+  else { desenharLista(); mostrar(); }
 };
 
 async function listarProntas() {
@@ -912,9 +917,18 @@ async function salvarFotos(escolhidas) {
 $("salvar").onclick = () => { if (fotos[atual] && !$("salvar").disabled) salvarFotos([fotos[atual]]); };
 $("salvarTodas").onclick = () => salvarFotos([...fotos]);
 
-// ---------- aba "Detalhes da peça" ----------
+// ---------- aba "Edição" ----------
 // Posições de 0 a 1: x, y e raio na foto da peça; cx, cy no meio do recorte da foto de perto.
-let det = {id: null, url: "", nome: "", marcas: [], salva: false}, pendente = null, esperaDet = null, vezDet = 0;
+const semPeca = () => ({id: null, url: "", nome: "", tracos: [], cliques: [], marcas: [], texto: false, salva: false});
+// Há trabalho na peça que ainda não virou imagem salva?
+const semSalvar = () => !det.salva && !!(det.marcas.length || det.tracos.length || det.texto);
+function botoesDet() {
+  $("textoDetalhe").hidden = !det.id;
+  $("textoDetalhe").setAttribute("aria-pressed", det.texto);
+  $("textoDetalhe").textContent = det.texto ? "✓ Texto DETALHES" : "Colocar texto DETALHES";
+  $("abrirPincelDet").hidden = !(det.id && $("tirarDetalhe").checked);
+}
+let det = semPeca(), pendente = null, esperaDet = null, vezDet = 0;
 
 function aba(detalhe) {
   $("abaCompat").hidden = detalhe;
@@ -931,7 +945,7 @@ const avisoDet = texto => { $("avisoDetalhe").textContent = texto; };
 function passo() {
   $("passo").textContent = !det.id ? "Comece pela foto da peça inteira."
     : pendente ? "Agora escolha a foto de perto deste detalhe."
-    : det.marcas.length < 4 ? "Clique na peça, em cima do detalhe." : "Já são 4 detalhes, o máximo que cabe.";
+    : det.marcas.length < 4 ? "Para marcar um detalhe, clique na peça em cima dele." : "Já são 4 detalhes, o máximo que cabe.";
 }
 
 function circulos() {
@@ -982,7 +996,7 @@ function listarMarcas() {
   });
 }
 
-const pedidoDet = () => ({id: det.id, tracos: det.tracos, cliques: det.cliques, tirar: $("tirarDetalhe").checked, nome: $("nomeDetalhe").value.trim() || det.nome,
+const pedidoDet = () => ({id: det.id, texto: det.texto, tracos: det.tracos, cliques: det.cliques, tirar: $("tirarDetalhe").checked, nome: $("nomeDetalhe").value.trim() || det.nome,
   marcas: det.marcas.map(({x, y, raio, foto, cx, cy, zoom}) => ({x, y, raio, foto, cx, cy, zoom}))});
 
 function mudouDetalhe() {
@@ -1001,15 +1015,16 @@ async function previaDetalhes() {
     if (vez !== vezDet) return;  // chegou atrasada
     $("previaDetalhe").src = "data:image/jpeg;base64," + imagem;
     $("previaDetalhe").hidden = false;
-    $("salvarDetalhe").disabled = !det.marcas.length;
+    $("salvarDetalhe").disabled = false;
     avisoDet("");
   } catch (erro) { if (vez === vezDet) avisoDet(erro.message); }
 }
 
 async function trocarPrincipal(id, url, nome, tracos = [], cliques = []) {
-  if (det.marcas.length && !det.salva && !confirm("Os detalhes marcados ainda não foram salvos. Trocar de peça?")) return;
+  if (semSalvar() && !confirm("A edição desta peça ainda não foi salva. Trocar de peça?")) return;
   det.marcas.forEach(m => URL.revokeObjectURL(m.imagem.src));
-  det = {id, url, nome, tracos, cliques, marcas: [], salva: false};
+  det = {...semPeca(), id, url, nome, tracos, cliques};
+  botoesDet();
   $("escolherPrincipal").classList.remove("principal");
   pendente = null;
   $("principal").src = url;
@@ -1020,9 +1035,10 @@ async function trocarPrincipal(id, url, nome, tracos = [], cliques = []) {
 
 // Limpa a aba para começar outra peça. O arquivo no aparelho não é apagado.
 function tirarPeca() {
-  if (det.marcas.length && !det.salva && !confirm("Os detalhes marcados ainda não foram salvos. Tirar esta peça?")) return;
+  if (semSalvar() && !confirm("A edição desta peça ainda não foi salva. Tirar esta peça?")) return;
   det.marcas.forEach(m => URL.revokeObjectURL(m.imagem.src));
-  det = {id: null, url: "", nome: "", marcas: [], salva: false};
+  det = semPeca();
+  botoesDet();
   pendente = null;
   clearTimeout(esperaDet);
   vezDet++;  // uma prévia que ainda esteja chegando é ignorada
@@ -1078,7 +1094,8 @@ $("principal").onclick = e => {
   circulos(); passo();
   $("arquivoPerto").click();  // já pede a foto de perto
 };
-$("tirarDetalhe").onchange = () => { if (det.id) mudouDetalhe(); };
+$("tirarDetalhe").onchange = () => { botoesDet(); if (det.id) mudouDetalhe(); };
+$("textoDetalhe").onclick = () => { det.texto = !det.texto; botoesDet(); mudouDetalhe(); };
 $("nomeDetalhe").onkeydown = e => { if (e.key === "Enter") e.preventDefault(); };
 $("salvarDetalhe").onclick = async () => {
   if ($("salvarDetalhe").disabled) return;
@@ -1088,7 +1105,7 @@ $("salvarDetalhe").onclick = async () => {
     const {arquivo} = await chamar("/api/detalhes/salvar", pedidoDet());
     entregar([arquivo]);
     det.salva = true;
-    avisoDet("✓ Imagem de detalhes salva.");
+    avisoDet("✓ Imagem salva.");
     await listarProntas().catch(() => {});
   } catch (erro) { avisoDet(erro.message); }
   $("salvarDetalhe").disabled = false;
@@ -1112,7 +1129,7 @@ verVersao();
 setInterval(verVersao, 60000);
 $("atualizar").onclick = () => location.reload();
 // O navegador pergunta antes de sair ou dar F5 com foto que ainda não foi salva.
-window.onbeforeunload = e => { if (fotos.some(f => !f.salva) || (det.marcas.length && !det.salva)) { e.preventDefault(); e.returnValue = ""; } };
+window.onbeforeunload = e => { if (fotos.some(f => !f.salva) || semSalvar()) { e.preventDefault(); e.returnValue = ""; } };
 </script>
 </body>
 </html>
