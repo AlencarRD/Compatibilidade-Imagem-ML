@@ -2,7 +2,9 @@
 
 Ele só apaga o que está em volta: a peça não é redesenhada. Em foto de fundo
 branco, as partes que o modelo deixa apagadas são recuperadas pela cor.
+Usa a placa de vídeo quando dá; senão, o processador.
 """
+import logging
 import os
 import threading
 from pathlib import Path
@@ -26,13 +28,51 @@ def _carregar():
         from rembg import new_session
 
         _sessao = new_session(MODELO)
+        _usar_placa(_sessao)
     return _sessao
+
+
+def _usar_placa(sessao):
+    """Passa o recorte para a placa de vídeo, se o computador permitir (DirectML).
+
+    Entre duas placas, pede a mais forte. Se algo falhar, fica no processador.
+    """
+    try:
+        import onnxruntime
+
+        if "DmlExecutionProvider" not in onnxruntime.get_available_providers():
+            return
+        sessao.inner_session.set_providers(
+            ["DmlExecutionProvider", "CPUExecutionProvider"],
+            [{"performance_preference": "high_performance", "device_filter": "gpu"}, {}])
+    except Exception:
+        logging.exception("Não consegui usar a placa de vídeo; sigo no processador")
+        sessao.inner_session.set_providers(["CPUExecutionProvider"])
+
+
+def _remover_fundo(foto):
+    """Roda o modelo. Se a placa falhar no meio, repete no processador."""
+    from rembg import remove
+
+    sessao = _carregar()
+    try:
+        return remove(foto, session=sessao)
+    except Exception:
+        interna = sessao.inner_session
+        if "DmlExecutionProvider" not in interna.get_providers():
+            raise
+        logging.exception("A placa de vídeo falhou; passo a usar o processador")
+        interna.set_providers(["CPUExecutionProvider"])
+        return remove(foto, session=sessao)
 
 
 def preparar():
     """Adianta o carregamento, para a primeira foto não demorar."""
+    from PIL import Image
+
     with _trava:
-        _carregar()
+        # Um recorte pequeno de aquecimento: na placa, o primeiro é o mais lento.
+        _remover_fundo(Image.new("RGBA", (64, 64), "white"))
 
 
 def pronta(caminho):
@@ -98,9 +138,6 @@ def recortar(caminho):
             foto = imagem.abrir_foto(caminho)
             # Foto que já veio recortada (PNG transparente) fica como está.
             if foto.getchannel("A").getextrema()[0] == 255:
-                sessao = _carregar()
-                from rembg import remove
-
-                foto = recuperar(foto, remove(foto, session=sessao).convert("RGBA"))
+                foto = recuperar(foto, _remover_fundo(foto).convert("RGBA"))
             _prontas[caminho] = foto
         return _prontas[caminho]
