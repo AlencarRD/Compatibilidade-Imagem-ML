@@ -92,9 +92,11 @@
   #centro > img.folha { position: absolute; right: -16px; bottom: -24px; height: 120px; opacity: .16; transform: rotate(18deg); pointer-events: none; }
   /* a prévia acompanha a altura da tela, para o botão de salvar ficar à vista */
   #quadro { position: relative; max-width: clamp(320px, calc(100vh - 340px), 620px); margin: 0 auto; }
+  #previa2 { display: block; width: 100%; border-radius: 8px; border: 1px solid var(--linha); align-self: start; }
+  #quadro.duas { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; max-width: 960px; }
   #previa { display: block; width: 100%; border-radius: 8px; border: 1px solid var(--linha); }
   #previa.apaga { cursor: crosshair; }
-  #quadro.ocupado #previa { opacity: .45; }
+  #quadro.ocupado img { opacity: .45; }
   #quadro.ocupado::after { content: ""; position: absolute; left: calc(50% - 24px); top: calc(50% - 24px); width: 48px; height: 48px;
     border: 5px solid var(--marinho-claro); border-top-color: var(--marinho); border-radius: 50%; animation: girar .9s linear infinite; }
   @keyframes girar { to { transform: rotate(360deg); } }
@@ -172,8 +174,12 @@
 
     <details>
       <summary>Opções da imagem</summary>
-      <label for="fundo">Fundo (vale para todas)</label>
-      <select id="fundo"></select>
+      <label for="formato">Formato (vale para todas)</label>
+      <select id="formato">
+        <option value="auto">Automático</option>
+        <option value="uma">Uma foto</option>
+        <option value="duas">Duas fotos (resumo e detalhes)</option>
+      </select>
       <label class="opcao"><input type="checkbox" id="tirar" checked> Tirar o fundo da foto</label>
       <label class="opcao"><input type="checkbox" id="limpar" checked> Apagar sobras soltas na borda</label>
     </details>
@@ -186,7 +192,8 @@
       <p>Comece pela foto da peça. A imagem pronta aparece aqui.</p>
       <button class="principal" id="adicionar2">Escolher fotos</button>
     </div>
-    <div id="quadro" hidden><img id="previa" alt="Prévia da imagem pronta"></div>
+    <div id="quadro" hidden><img id="previa" alt="Prévia da imagem pronta">
+      <img id="previa2" alt="Prévia da segunda foto, com os detalhes" hidden></div>
     <div class="acoes">
       <button class="principal" id="salvar" disabled>Salvar e baixar</button>
       <button id="salvarTodas" hidden>Salvar todas</button>
@@ -240,7 +247,7 @@ async function chamar(caminho, corpo) {
 const avisar = texto => { $("aviso").textContent = texto; };
 const linhasDe = texto => texto.split("\n").map(l => l.trim()).filter(Boolean);
 const semExtensao = nome => nome.replace(/\.[^.]+$/, "");
-const pedido = f => ({id: f.id, linhas: f.linhas, fundo: $("fundo").value,
+const pedido = f => ({id: f.id, linhas: f.linhas, formato: $("formato").value,
   tirar: $("tirar").checked, limpar: $("limpar").checked, cliques: f.cliques,
   titulo: f.titulo, lista: f.lista, nome: semExtensao(f.nome)});
 // O que foi ignorado: se o texto mudar, o aviso volta.
@@ -348,6 +355,12 @@ async function mostrar(clique) {
   $("salvar").disabled = !f;
   $("desfazer").disabled = !(f && f.cliques.length);
   $("previa").classList.toggle("apaga", $("tirar").checked);
+  const segunda = () => {
+    $("previa2").hidden = !(f && f.imagem2);
+    if (f && f.imagem2) $("previa2").src = f.imagem2;
+    $("quadro").classList.toggle("duas", !!(f && f.imagem2));
+  };
+  segunda();
   if (!f) { alertar(); $("quadro").hidden = true; $("vazio").hidden = false; return; }
   // A imagem anterior fica esmaecida enquanto a nova é montada.
   if (f.imagem) $("previa").src = f.imagem; else $("previa").removeAttribute("src");
@@ -365,7 +378,9 @@ async function mostrar(clique) {
   f.cliques = dados.cliques;
   f.corrigidas = dados.corrigidas;
   f.imagem = "data:image/jpeg;base64," + dados.imagem;
+  f.imagem2 = dados.imagens[1] ? "data:image/jpeg;base64," + dados.imagens[1] : "";
   $("previa").src = f.imagem;
+  segunda();
   $("quadro").hidden = false;
   $("quadro").classList.remove("ocupado");
   $("vazio").hidden = true;
@@ -410,7 +425,8 @@ $("linhas").oninput = () => editar("linhas", () => () => { desenharLista(); most
 const mudouTodas = () => { fotos.forEach(f => { f.salva = false; delete f.imagem; }); desenharLista(); };
 $("motor").onchange = () => fotos.filter(f => f.lista.trim()).forEach(f => { f.salva = false; ler(f); });
 $("tirar").onchange = $("limpar").onchange = () => { mudouTodas(); mostrar(); };
-$("fundo").onchange = () => { localStorage.fundo = $("fundo").value; mudouTodas(); mostrar(); };
+$("formato").value = localStorage.formato || "auto";
+$("formato").onchange = () => { localStorage.formato = $("formato").value; mudouTodas(); mostrar(); };
 
 $("adicionar").onclick = $("adicionar2").onclick = () => $("arquivos").click();
 $("arquivos").onchange = async () => { await adicionar($("arquivos").files); $("arquivos").value = ""; };
@@ -462,11 +478,7 @@ document.onkeydown = e => {
 };
 
 async function listarProntas() {
-  const {fundos, arquivos} = await chamar("/api/inicio");
-  if (!$("fundo").options.length) {
-    fundos.forEach(n => $("fundo").add(new Option(n)));
-    if (fundos.includes(localStorage.fundo)) $("fundo").value = localStorage.fundo;
-  }
+  const {arquivos} = await chamar("/api/inicio");
   $("prontas").textContent = arquivos.length ? "" : "Nenhuma ainda.";
   for (const nome of arquivos) {
     const link = document.createElement("a");
@@ -477,13 +489,15 @@ async function listarProntas() {
 }
 
 async function salvar(f) {
-  const {arquivo, novos} = await chamar("/api/salvar", pedido(f));
-  const link = document.createElement("a");
-  link.href = "/pronta/" + encodeURIComponent(arquivo);
-  link.download = "";
-  document.body.append(link);
-  link.click();
-  link.remove();
+  const {arquivos, novos} = await chamar("/api/salvar", pedido(f));
+  for (const arquivo of arquivos) {
+    const link = document.createElement("a");
+    link.href = "/pronta/" + encodeURIComponent(arquivo);
+    link.download = "";
+    document.body.append(link);
+    link.click();
+    link.remove();
+  }
   return novos;
 }
 

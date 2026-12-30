@@ -19,8 +19,7 @@ import titulo
 EXTENSOES = (".jpg", ".jpeg", ".png", ".webp", ".bmp")
 TIPOS = [("Fotos", " ".join(f"*{e}" for e in EXTENSOES)), ("Todos", "*.*")]
 TAMANHO_PREVIA = 520
-SEM_FUNDO = "Branco"
-ARQUIVO_FUNDO = Path(__file__).with_name("fundo_escolhido.txt")
+FORMATOS = {"Automático": "auto", "Uma foto": "uma", "Duas fotos": "duas"}
 
 
 class App(ctk.CTk, TkinterDnD.DnDWrapper):
@@ -35,8 +34,8 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper):
         self._espera = None
         self._previa = None
         self._ultima_pasta = None
-        self.fundos = imagem.listar_fundos()
-        self.fundo = ctk.StringVar(value=self._fundo_salvo())
+        self.formato = ctk.StringVar(value="Automático")
+        self.ver_segunda = ctk.BooleanVar(value=False)
         self.tirar_fundo = ctk.BooleanVar(value=True)
         self.limpar_sobras = ctk.BooleanVar(value=True)
         self.mostrar_motor = ctk.BooleanVar(value=True)
@@ -167,11 +166,12 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper):
         quadro = ctk.CTkFrame(self, width=340)
         quadro.grid(row=0, column=2, rowspan=2, sticky="ns", padx=10, pady=10)
 
-        ctk.CTkLabel(quadro, text="Fundo (vale para todas as fotos)").pack(
+        ctk.CTkLabel(quadro, text="Formato (vale para todas as fotos)").pack(
             anchor="w", padx=10, pady=(10, 2))
-        ctk.CTkOptionMenu(quadro, variable=self.fundo, width=320,
-                          values=[*self.fundos, SEM_FUNDO],
-                          command=self._trocar_fundo).pack(padx=10)
+        ctk.CTkOptionMenu(quadro, variable=self.formato, width=320, values=list(FORMATOS),
+                          command=lambda _: self._redesenhar()).pack(padx=10)
+        ctk.CTkCheckBox(quadro, text="Ver a segunda foto (se houver)", variable=self.ver_segunda,
+                        command=self._redesenhar).pack(anchor="w", padx=10, pady=(8, 0))
         ctk.CTkCheckBox(quadro, text="Tirar o fundo da foto", variable=self.tirar_fundo,
                         command=self._redesenhar).pack(anchor="w", padx=10, pady=(10, 0))
         ctk.CTkCheckBox(quadro, text="Apagar sobras soltas na borda",
@@ -213,18 +213,6 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper):
             fill="x", padx=10, pady=5)
         ctk.CTkButton(quadro, text="Abrir pasta das prontas", fg_color="gray40",
                       command=self.abrir_pasta).pack(fill="x", padx=10, pady=5)
-
-    # ---------- fundo ----------
-    def _fundo_salvo(self):
-        if ARQUIVO_FUNDO.exists():
-            nome = ARQUIVO_FUNDO.read_text(encoding="utf-8").strip()
-            if nome == SEM_FUNDO or nome in self.fundos:
-                return nome
-        return next(iter(self.fundos), SEM_FUNDO)
-
-    def _trocar_fundo(self, nome):
-        ARQUIVO_FUNDO.write_text(nome, encoding="utf-8")
-        self._redesenhar()
 
     def _redesenhar(self):
         if self.atual is not None:
@@ -428,7 +416,7 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper):
             foto = self._peca(item)
         else:
             foto = imagem.abrir_foto(caminho)
-        return imagem.montar(foto, item["linhas"], self.fundos.get(self.fundo.get()))
+        return imagem.montar_paginas(foto, item["linhas"], FORMATOS[self.formato.get()])
 
     def _peca(self, item):
         """Recorte já sem as sobras (guardado para não refazer a cada tecla)."""
@@ -440,7 +428,8 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper):
 
     # ---------- apagar sobras ----------
     def _clicou_previa(self, evento):
-        if self.atual is None or self._previa is None or not self.tirar_fundo.get():
+        if (self.atual is None or self._previa is None or not self.tirar_fundo.get()
+                or self.ver_segunda.get()):
             return
         item, quadro = self.itens[self.atual], self.rotulo_previa
         if recorte.pronta(item["caminho"]) is None:
@@ -449,9 +438,8 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper):
         x = (evento.x_root - quadro.winfo_rootx() - (quadro.winfo_width() - lado) / 2)
         y = (evento.y_root - quadro.winfo_rooty() - (quadro.winfo_height() - lado) / 2)
         peca = self._peca(item)
-        ponto = imagem.ponto_na_foto(peca, self.fundos.get(self.fundo.get()),
-                                     x * imagem.TAMANHO / lado, y * imagem.TAMANHO / lado,
-                                     item["linhas"])
+        ponto = imagem.ponto_na_foto(peca, x * imagem.TAMANHO / lado, y * imagem.TAMANHO / lado,
+                                     item["linhas"], FORMATOS[self.formato.get()])
         if ponto is None:
             return
         if sobras.apagar_pedaco(peca, *ponto) is None:
@@ -505,7 +493,8 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper):
                 self._recortar_em_segundo_plano(caminho)
             return
         try:
-            pronta = self._montar(item)
+            paginas = self._montar(item)
+            pronta = paginas[-1] if self.ver_segunda.get() else paginas[0]
         except (OSError, ValueError) as erro:
             self.aviso.configure(text=f"Não consegui montar: {erro}")
             return
@@ -574,7 +563,8 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper):
 
     # ---------- salvar ----------
     def _salvar(self, item):
-        destino = imagem.salvar(self._montar(item), item["caminho"])
+        for pagina in self._montar(item):
+            destino = imagem.salvar(pagina, item["caminho"])
         self._ultima_pasta = destino.parent
         # Carro que ainda não estava no banco passa a ser reconhecido no título.
         banco.anotar_nao_reconhecido(item.get("titulo", ""))

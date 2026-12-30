@@ -42,7 +42,7 @@ PRONTAS = PASTA / "web_prontas"  # imagens prontas, guardadas 1 dia útil
 ACESSOS = PASTA / "acessos.log"  # para descobrir por que um computador não entra
 MAXIMO = 30 * 1024 * 1024
 FORMATOS = {"JPEG": ".jpg", "PNG": ".png", "WEBP": ".webp", "BMP": ".bmp"}
-SEM_FUNDO = "Branco"
+
 
 _trabalho = threading.Lock()  # uma imagem por vez
 
@@ -129,21 +129,22 @@ def _linhas(pedido):
 
 
 def montar(pedido):
-    """Devolve (imagem pronta, cliques que valem)."""
+    """Devolve (imagens prontas, cliques que valem)."""
     caminho = _foto(pedido.get("id"))
-    fundo = imagem.listar_fundos().get(pedido.get("fundo"))
+    formato = pedido.get("formato") if pedido.get("formato") in imagem.FORMATOS else "auto"
     cliques = [(int(x), int(y)) for x, y in pedido.get("cliques", [])]
+    linhas = _linhas(pedido)
     if not pedido.get("tirar", True):
-        return imagem.montar(imagem.abrir_foto(caminho), _linhas(pedido), fundo), cliques
+        return imagem.montar_paginas(imagem.abrir_foto(caminho), linhas, formato), cliques
     peca = sobras.limpar(recorte.recortar(caminho), bool(pedido.get("limpar", True)), cliques)
-    clique = pedido.get("clique")  # posição na imagem pronta, de 0 a 1
+    clique = pedido.get("clique")  # posição na primeira imagem, de 0 a 1
     if clique:
-        ponto = imagem.ponto_na_foto(peca, fundo, float(clique[0]) * imagem.TAMANHO,
-                                     float(clique[1]) * imagem.TAMANHO, _linhas(pedido))
+        ponto = imagem.ponto_na_foto(peca, float(clique[0]) * imagem.TAMANHO,
+                                     float(clique[1]) * imagem.TAMANHO, linhas, formato)
         nova = sobras.apagar_pedaco(peca, *ponto) if ponto else None
         if nova is not None:
             peca, cliques = nova, [*cliques, ponto]
-    return imagem.montar(peca, _linhas(pedido), fundo), cliques
+    return imagem.montar_paginas(peca, linhas, formato), cliques
 
 
 def _jpeg(pronta, qualidade):
@@ -154,10 +155,11 @@ def _jpeg(pronta, qualidade):
 
 def previa(pedido):
     with _trabalho:
-        pronta, cliques = montar(pedido)
+        paginas, cliques = montar(pedido)
     avisos, corrigidas, sem_base = conferir.tudo(
         _linhas(pedido), str(pedido.get("titulo", "")), str(pedido.get("lista", "")))
-    return {"imagem": base64.b64encode(_jpeg(pronta, 85)).decode(), "cliques": cliques,
+    imagens = [base64.b64encode(_jpeg(p, 85)).decode() for p in paginas]
+    return {"imagem": imagens[0], "imagens": imagens, "cliques": cliques,
             "avisos": avisos, "corrigidas": corrigidas, "sem_base": sem_base}
 
 
@@ -167,13 +169,17 @@ def salvar(pedido):
         raise Recusado("Não há compatibilidades nesta foto.")
     nome = re.sub(r"[^\w -]", "", str(pedido.get("nome", ""))).strip()[:60] or "foto"
     with _trabalho:
-        pronta, _ = montar(pedido)
+        paginas, _ = montar(pedido)
         PRONTAS.mkdir(exist_ok=True)
-        arquivo = PRONTAS / f"{date.today()}_{nome}_{uuid.uuid4().hex[:6]}.jpg"
-        arquivo.write_bytes(_jpeg(pronta, 95))
+        arquivos = []
+        for numero, pronta in enumerate(paginas, 1):
+            parte = f"_{numero}de{len(paginas)}" if len(paginas) > 1 else ""
+            arquivo = PRONTAS / f"{date.today()}_{nome}{parte}_{uuid.uuid4().hex[:6]}.jpg"
+            arquivo.write_bytes(_jpeg(pronta, 95))
+            arquivos.append(arquivo.name)
         banco.anotar_nao_reconhecido(str(pedido.get("titulo", "")))
         novos = banco.aprender(linhas)
-    return {"arquivo": arquivo.name, "novos": novos}
+    return {"arquivo": arquivos[0], "arquivos": arquivos, "novos": novos}
 
 
 def prontas():
@@ -239,7 +245,7 @@ class Atendente(BaseHTTPRequestHandler):
         if self.path == "/":
             self._responder(200, publicada()[0], "text/html; charset=utf-8")
         elif self.path == "/api/inicio":
-            self._responder(200, {"fundos": [*imagem.listar_fundos(), SEM_FUNDO],
+            self._responder(200, {"fundos": [],  # páginas abertas antes da mudança ainda leem esta chave
                                   **prontas()})
         elif self.path == "/api/versao":
             self._responder(200, {"versao": publicada()[1]})
