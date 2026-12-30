@@ -14,6 +14,7 @@ MAXIMO = 4
 VERMELHO = (239, 65, 54)
 ESCALA = 2  # desenha no dobro e reduz no fim, para círculos e linhas ficarem lisos
 TITULO = (660, 40, 1160, 215)  # caixa "DETALHES"
+LOGO_LARGURA, LOGO_X, LOGO_Y = 270, 890, 235  # logo, embaixo da caixa à direita
 
 # Para cada quantidade, os lugares (x, y, diâmetro) dos detalhes.
 LAYOUTS = {
@@ -23,6 +24,15 @@ LAYOUTS = {
     3: [(205, 200, 370), (205, 995, 370), (995, 995, 370)],
     4: [(205, 200, 370), (200, 1000, 360), (600, 1000, 360), (1000, 1000, 360)],
 }
+
+
+def _logo(escala):
+    """A logo da Skina no tamanho dela (None se o arquivo não existir)."""
+    if not imagem.LOGO.exists():
+        return None
+    logo = Image.open(imagem.LOGO).convert("RGBA")
+    largura = LOGO_LARGURA * escala
+    return logo.resize((largura, round(largura * logo.height / logo.width)), Image.LANCZOS)
 
 
 def _posicao_da_peca(peca, lugares):
@@ -36,6 +46,9 @@ def _posicao_da_peca(peca, lugares):
     desenho.rectangle((30, 30, lado - 30, lado - 30), fill=0)
     x1, y1, x2, y2 = TITULO
     desenho.rectangle((x1 - 25, y1 - 25, x2 + 25, y2 + 25), fill=255)
+    logo = _logo(1)
+    if logo:
+        desenho.rectangle((LOGO_X - 15, LOGO_Y - 15, LOGO_X + logo.width + 15, LOGO_Y + logo.height + 15), fill=255)
     for x, y, d in lugares:
         raio = d / 2 + 30
         desenho.ellipse((x - raio, y - raio, x + raio, y + raio), fill=255)
@@ -122,6 +135,10 @@ def montar(peca, marcas):
         canto = (x - d // 2, y - d // 2)
         tela.paste(fundo.convert("RGB"), canto, mascara)
         desenho.ellipse((*canto, canto[0] + d, canto[1] + d), outline=VERMELHO, width=8 * ESCALA)
+
+    logo = _logo(ESCALA)
+    if logo:
+        tela.paste(logo, (LOGO_X * ESCALA, LOGO_Y * ESCALA), logo)
 
     titulo = tuple(v * ESCALA for v in TITULO)
     desenho.rectangle(titulo, fill=VERMELHO)
