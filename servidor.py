@@ -221,11 +221,22 @@ def previa(pedido):
             "avisos": avisos, "corrigidas": corrigidas, "sem_base": sem_base}
 
 
+def _nome(pedido):
+    """O nome da imagem é o título do anúncio; sem título, o nome da foto."""
+    for texto in (pedido.get("titulo"), pedido.get("nome")):
+        # "13/16" vira "13-16": barra não pode entrar em nome de arquivo.
+        texto = re.sub(r"[/\\]", "-", str(texto or ""))
+        texto = " ".join(re.sub(r"[^\w -]", "", texto).split())[:80].strip()
+        if texto:
+            return texto
+    return "foto"
+
+
 def salvar(pedido):
     linhas = _linhas(pedido)
     if not linhas:
         raise Recusado("Não há compatibilidades nesta foto.")
-    nome = re.sub(r"[^\w -]", "", str(pedido.get("nome", ""))).strip()[:60] or "foto"
+    nome = _nome(pedido)
     with _trabalho:
         paginas, _ = montar(pedido)
         PRONTAS.mkdir(exist_ok=True)
@@ -322,7 +333,9 @@ class Atendente(BaseHTTPRequestHandler):
             else:
                 self._responder(200, arquivo.read_bytes(), "image/jpeg", [(
                     "Content-Disposition",
-                    f"attachment; filename*=UTF-8''{quote(arquivo.name[11:])}")])
+                    # baixa sem a data e sem o código que evita nomes repetidos
+                    "attachment; filename*=UTF-8''"
+                    + quote(re.sub(r"_[0-9a-f]{6}(?=\.jpg$)", "", arquivo.name[11:])))])
         else:
             self._responder(404, {"erro": "Não existe."})
 

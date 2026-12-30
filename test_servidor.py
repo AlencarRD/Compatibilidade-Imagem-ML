@@ -102,6 +102,22 @@ class TestPagina(unittest.TestCase):
         self.assertEqual(peca.getpixel((150, 100)), (128, 128, 128, 255))
         self.assertEqual(peca.getpixel((5, 5))[3], 0)
 
+    def test_nome_da_imagem_e_o_titulo(self):
+        self.assertEqual(servidor._nome({"titulo": "Painel Gol G6 13/16", "nome": "100088"}),
+                         "Painel Gol G6 13-16")
+        self.assertEqual(servidor._nome({"titulo": "  ", "nome": "100088"}), "100088")
+        self.assertEqual(servidor._nome({}), "foto")
+        servidor.PRONTAS.mkdir()
+        (servidor.PRONTAS / "2026-12-30_Painel Toro_1de2_a82efb.jpg").write_bytes(b"x")
+        pedido = urllib.request.Request(
+            f"http://127.0.0.1:{self.web.server_port}/pronta/"
+            + urllib.request.quote("2026-12-30_Painel Toro_1de2_a82efb.jpg"),
+            headers={"Authorization": "Basic " + base64.b64encode(b"a:segredo").decode()})
+        with patch.object(servidor, "senha", return_value="segredo"), \
+                urllib.request.urlopen(pedido, timeout=30) as resposta:
+            self.assertTrue(resposta.headers["Content-Disposition"].endswith(
+                "Painel%20Toro_1de2.jpg"))
+
     def test_imagens_da_marca(self):
         self.assertEqual(self.pedir("/marca/logo.png")[0], 200)
         self.assertEqual(self.pedir("/marca/../senha.txt")[0], 404)
