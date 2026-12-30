@@ -148,6 +148,9 @@
   #principal { max-width: 100%; max-height: 56vh; cursor: crosshair; border: 1px solid var(--linha); border-radius: 8px; }
   #molde i { position: absolute; aspect-ratio: 1; transform: translate(-50%, -50%); border: 3px solid #ef4136;
     border-radius: 50%; pointer-events: none; font: 700 14px/1 system-ui; color: #ef4136; display: flex; align-items: center; justify-content: center; }
+  #tirarPeca { position: absolute; top: -12px; right: -12px; width: 44px; height: 44px; min-height: 44px; padding: 0; z-index: 1;
+    border-radius: 50%; border: 2px solid #fff; background: #d92d20; color: #fff; font-size: 20px; line-height: 1; box-shadow: 0 1px 4px rgb(0 0 0 / .4); }
+  #tirarPeca:hover:not(:disabled) { background: #b42318; }
   #marcas { list-style: none; margin: 16px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 12px; }
   #marcas li { width: 176px; border: 1px solid var(--linha); border-radius: var(--raio); padding: 8px; text-align: center; }
   #marcas canvas { width: 150px; height: 150px; border-radius: 50%; border: 3px solid #ef4136; cursor: move; touch-action: none; background: #fff; }
@@ -271,11 +274,11 @@
     <div class="acoes">
       <button class="principal" id="escolherPrincipal">Escolher a foto da peça</button>
       <button id="usarAtual" hidden>Usar a foto da outra aba</button>
-      <button id="tirarPeca" hidden>Tirar esta peça</button>
     </div>
     <input type="file" id="arquivoPrincipal" accept="image/jpeg,image/png,image/webp,image/bmp" hidden>
     <input type="file" id="arquivoPerto" accept="image/jpeg,image/png,image/webp,image/bmp" hidden>
-    <div id="palcoDetalhe"><div id="molde" hidden><img id="principal" alt="Foto da peça: clique onde está o detalhe"></div></div>
+    <div id="palcoDetalhe"><div id="molde" hidden><img id="principal" alt="Foto da peça: clique onde está o detalhe">
+      <button id="tirarPeca" type="button" aria-label="Tirar esta peça" title="Tirar esta peça">✕</button></div></div>
     <ul id="marcas"></ul>
     <label class="opcao"><input type="checkbox" id="tirarDetalhe" checked> Tirar o fundo da foto da peça</label>
     <label for="nomeDetalhe">Nome no histórico (título do anúncio)</label>
@@ -1007,7 +1010,6 @@ async function trocarPrincipal(id, url, nome, tracos = [], cliques = []) {
   det.marcas.forEach(m => URL.revokeObjectURL(m.imagem.src));
   det = {id, url, nome, tracos, cliques, marcas: [], salva: false};
   $("escolherPrincipal").classList.remove("principal");
-  $("tirarPeca").hidden = false;
   pendente = null;
   $("principal").src = url;
   $("molde").hidden = false;
@@ -1025,7 +1027,7 @@ function tirarPeca() {
   vezDet++;  // uma prévia que ainda esteja chegando é ignorada
   $("principal").removeAttribute("src");
   $("previaDetalhe").removeAttribute("src");
-  $("molde").hidden = $("previaDetalhe").hidden = $("tirarPeca").hidden = true;
+  $("molde").hidden = $("previaDetalhe").hidden = true;
   $("escolherPrincipal").classList.add("principal");
   $("nomeDetalhe").value = "";
   $("salvarDetalhe").disabled = true;
