@@ -83,6 +83,11 @@ class TestPagina(unittest.TestCase):
         codigo, corpo = self.pedir("/api/salvar", pedido)
         arquivo = json.loads(corpo)["arquivo"]
         self.assertTrue((self.pasta / "prontas" / arquivo).exists())
+        self.assertTrue(arquivo.split("_", 1)[1].startswith("Painel Toro"))  # nome como antes
+        self.assertEqual(servidor.prontas()["titulos"], {})  # pedido sem título
+        _, corpo = self.pedir("/api/salvar", {**pedido, "titulo": "Painel Toro 2017/2020"})
+        outra = json.loads(corpo)["arquivo"]
+        self.assertEqual(servidor.prontas()["titulos"], {outra: "Painel Toro 2017/2020"})
         codigo, corpo = self.pedir("/pronta/" + urllib.request.quote(arquivo))
         self.assertEqual((codigo, corpo[:2]), (200, b"\xff\xd8"))
 

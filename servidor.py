@@ -90,6 +90,7 @@ def limpar_vencidas(hoje=None):
             continue  # não foi a página que criou
         if hoje > vale_ate(feita_em):
             arquivo.unlink(missing_ok=True)
+            arquivo.with_suffix(".txt").unlink(missing_ok=True)  # o título dela
     for arquivo in ENVIADAS.glob("*"):
         if time.time() - arquivo.stat().st_mtime > 24 * 3600:
             arquivo.unlink(missing_ok=True)
@@ -234,6 +235,9 @@ def salvar(pedido):
             parte = f"_{numero}de{len(paginas)}" if len(paginas) > 1 else ""
             arquivo = PRONTAS / f"{date.today()}_{nome}{parte}_{uuid.uuid4().hex[:6]}.jpg"
             arquivo.write_bytes(_jpeg(pronta, 95))
+            titulo_dela = str(pedido.get("titulo", "")).strip()[:200]
+            if titulo_dela:  # só para aparecer no histórico; o nome do arquivo não muda
+                arquivo.with_suffix(".txt").write_text(titulo_dela, encoding="utf-8")
             arquivos.append(arquivo.name)
         banco.anotar_nao_reconhecido(str(pedido.get("titulo", "")))
         novos = banco.aprender(linhas)
@@ -242,7 +246,13 @@ def salvar(pedido):
 
 def prontas():
     nomes = sorted((a.name for a in PRONTAS.glob("*.jpg")), reverse=True)
-    return {"arquivos": nomes}
+    titulos = {}
+    for nome in nomes:
+        try:
+            titulos[nome] = (PRONTAS / nome).with_suffix(".txt").read_text(encoding="utf-8")
+        except OSError:
+            pass  # imagem sem título: a lista mostra o nome do arquivo
+    return {"arquivos": nomes, "titulos": titulos}
 
 
 class Atendente(BaseHTTPRequestHandler):

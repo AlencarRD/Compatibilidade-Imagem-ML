@@ -718,12 +718,14 @@ $("concluirPincel").onclick = () => {
 };
 
 async function listarProntas() {
-  const {arquivos} = await chamar("/api/inicio");
+  const {arquivos, titulos} = await chamar("/api/inicio");
   $("prontas").textContent = arquivos.length ? "" : "Nenhuma ainda.";
   for (const nome of arquivos) {
     const link = document.createElement("a");
     link.href = "/pronta/" + encodeURIComponent(nome);
-    link.textContent = "⬇ " + nome.slice(11).replace(/_[0-9a-f]{6}\.jpg$/, "");
+    const curto = nome.slice(11).replace(/_[0-9a-f]{6}\.jpg$/, "");
+    const parte = curto.match(/_(\d)de(\d)$/);  // quando a imagem saiu em duas fotos
+    link.textContent = "⬇ " + (titulos[nome] ? titulos[nome] + (parte ? ` (foto ${parte[1]} de ${parte[2]})` : "") : curto);
     $("prontas").append(link);
   }
 }
