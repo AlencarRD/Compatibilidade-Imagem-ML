@@ -131,6 +131,16 @@ def _linhas(desenho, c1, r1, c2, r2):
                      fill=VERMELHO, width=5 * ESCALA)
 
 
+def ponto_na_foto(peca, x, y, quantas, texto=False):
+    """Converte um ponto da imagem pronta em ponto da foto (None se for fora da peça)."""
+    caixa = imagem.caixa_util(peca)
+    _, (w, h, px, py) = planejar(peca.crop(caixa), LAYOUTS[quantas], texto)
+    if not (px <= x < px + w and py <= y < py + h):
+        return None
+    return (int(caixa[0] + (x - px) * (caixa[2] - caixa[0]) / w),
+            int(caixa[1] + (y - py) * (caixa[3] - caixa[1]) / h))
+
+
 def montar(peca, marcas, texto=False):
     """peca: foto principal (RGBA). marcas: até 4 dicionários com
     x, y, raio (de 0 a 1 na foto principal), foto, cx, cy e zoom.

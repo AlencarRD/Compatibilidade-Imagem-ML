@@ -1,9 +1,11 @@
 import unittest
+from unittest import mock
 
 from PIL import Image
 
 import detalhes
 import imagem
+import servidor
 
 
 def marca(x, y, cor):
@@ -55,6 +57,28 @@ class Detalhes(unittest.TestCase):
                     for cx, cy, d in lugares:
                         perto = (min(max(cx, x), x + w), min(max(cy, y), y + h))
                         self.assertGreaterEqual((perto[0] - cx) ** 2 + (perto[1] - cy) ** 2, (d / 2) ** 2)
+
+    def test_clique_na_imagem_pronta_vira_ponto_da_foto(self):
+        for n, texto in ((0, False), (2, True)):
+            _, (w, h, x, y) = detalhes.planejar(self.peca, detalhes.LAYOUTS[n], texto)
+            px, py = detalhes.ponto_na_foto(self.peca, x + w / 2, y + h / 2, n, texto)
+            self.assertAlmostEqual(px, 450, delta=3)
+            self.assertAlmostEqual(py, 300, delta=3)
+        self.assertIsNone(detalhes.ponto_na_foto(self.peca, 5, 5, 0))
+
+    def test_clicar_numa_sobra_apaga_ela(self):
+        foto = Image.new("RGBA", (900, 600), (0, 0, 0, 0))
+        foto.paste((60, 60, 60, 255), (100, 100, 600, 500))
+        foto.paste((200, 0, 0, 255), (750, 250, 820, 320))  # sobra solta
+        _, (w, h, x, y) = detalhes.planejar(foto.crop(imagem.caixa_util(foto)), [])
+        caixa = imagem.caixa_util(foto)
+        clique = [(x + (785 - caixa[0]) * w / (caixa[2] - caixa[0])) / imagem.TAMANHO,
+                  (y + (285 - caixa[1]) * h / (caixa[3] - caixa[1])) / imagem.TAMANHO]
+        with mock.patch.object(servidor, "_foto", return_value="x"), \
+                mock.patch.object(servidor.recorte, "recortar", return_value=foto), \
+                mock.patch.object(servidor.sobras, "limpar", side_effect=lambda p, *a: p):
+            resposta = servidor.previa_detalhes({"id": "x", "clique": clique})
+        self.assertEqual(len(resposta["cliques"]), 1)
 
     def test_enquadrar_nao_sai_da_foto(self):
         foto = Image.new("RGBA", (600, 400))

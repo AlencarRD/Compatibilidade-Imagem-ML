@@ -144,6 +144,7 @@
   #abaDetalhes { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   @media (max-width: 900px) { #abaDetalhes { grid-template-columns: minmax(0, 1fr); } }
   #palcoDetalhe { text-align: center; }
+  #previaDetalhe.apaga { cursor: crosshair; }
   #molde { display: inline-block; position: relative; max-width: 100%; line-height: 0; }
   #principal { max-width: 100%; max-height: 56vh; cursor: crosshair; border: 1px solid var(--linha); border-radius: 8px; }
   #molde i { position: absolute; aspect-ratio: 1; transform: translate(-50%, -50%); border: 3px solid #ef4136;
@@ -290,8 +291,10 @@
     <h2 id="d2">Confira e salve</h2>
     <img id="previaDetalhe" alt="Prévia da imagem editada" hidden>
     <div class="acoes"><button class="principal" id="salvarDetalhe" disabled>Salvar e baixar</button>
+      <button id="desfazerDet" type="button" disabled>Desfazer apagar</button>
       <button id="abrirPincelDet" type="button" hidden>Restaurar partes apagadas</button>
     </div>
+    <p class="ajuda">Clique numa sobra da imagem para apagar.</p>
     <p id="avisoDetalhe" role="status" class="ajuda"></p>
   </section>
 </main>
@@ -597,7 +600,11 @@ document.onkeydown = e => {
     if (e.key.toLowerCase() === "z") { e.preventDefault(); $("voltarTraco").click(); }
     return;
   }
-  if (!$("abaDetalhes").hidden) { if (e.key === "Enter") { e.preventDefault(); $("salvarDetalhe").click(); } return; }
+  if (!$("abaDetalhes").hidden) {
+    if (e.key === "Enter") { e.preventDefault(); $("salvarDetalhe").click(); }
+    else if (e.key.toLowerCase() === "z" && !/TEXTAREA|INPUT/.test(e.target.tagName)) { e.preventDefault(); $("desfazerDet").click(); }
+    return;
+  }
   if (e.key === "Enter") { e.preventDefault(); $("salvar").click(); }
   // Dentro de um campo, Ctrl+Z continua desfazendo o texto.
   else if (e.key.toLowerCase() === "z" && !/TEXTAREA|INPUT/.test(e.target.tagName)) { e.preventDefault(); desfazer(); }
@@ -844,7 +851,7 @@ $("concluirPincel").onclick = () => {
   if (!f || JSON.stringify(f.tracos) === JSON.stringify(tracos)) return;
   f.tracos = tracos.slice();
   f.salva = false;
-  if (f === det) mudouDetalhe();
+  if (f === det) { botoesDet(); mudouDetalhe(); }
   else { desenharLista(); mostrar(); }
 };
 
@@ -928,6 +935,8 @@ function botoesDet() {
   $("textoDetalhe").setAttribute("aria-pressed", det.texto);
   $("textoDetalhe").textContent = det.texto ? "✓ Texto DETALHES" : "Colocar texto DETALHES";
   $("abrirPincelDet").hidden = !(det.id && $("tirarDetalhe").checked);
+  $("previaDetalhe").classList.toggle("apaga", $("tirarDetalhe").checked && !det.tracos.length);
+  $("desfazerDet").disabled = !det.cliques.length;
 }
 let det = semPeca(), pendente = null, esperaDet = null, vezDet = 0;
 
@@ -1007,15 +1016,17 @@ function mudouDetalhe() {
   esperaDet = setTimeout(previaDetalhes, 400);
 }
 
-async function previaDetalhes() {
+async function previaDetalhes(clique) {
   const vez = ++vezDet;
   if (!det.id) return;
   avisoDet("Montando a imagem...");
   try {
-    const {imagem} = await chamar("/api/detalhes", pedidoDet());
+    const {imagem, cliques} = await chamar("/api/detalhes", {...pedidoDet(), clique});
     if (vez !== vezDet) return;  // chegou atrasada
     $("previaDetalhe").src = "data:image/jpeg;base64," + imagem;
     $("previaDetalhe").hidden = false;
+    det.cliques = cliques;
+    botoesDet();
     $("salvarDetalhe").disabled = false;
     avisoDet("");
   } catch (erro) { if (vez === vezDet) avisoDet(erro.message); }
@@ -1097,6 +1108,14 @@ $("principal").onclick = e => {
 };
 $("tirarDetalhe").onchange = () => { botoesDet(); if (det.id) mudouDetalhe(); };
 $("textoDetalhe").onclick = () => { det.texto = !det.texto; botoesDet(); mudouDetalhe(); };
+$("previaDetalhe").onclick = e => {
+  if (!$("previaDetalhe").classList.contains("apaga")) return;
+  const q = $("previaDetalhe").getBoundingClientRect();
+  det.salva = false;
+  clearTimeout(esperaDet);
+  previaDetalhes([(e.clientX - q.left) / q.width, (e.clientY - q.top) / q.height]);
+};
+$("desfazerDet").onclick = () => { if (det.cliques.pop()) { botoesDet(); mudouDetalhe(); } };
 $("nomeDetalhe").onkeydown = e => { if (e.key === "Enter") e.preventDefault(); };
 $("salvarDetalhe").onclick = async () => {
   if ($("salvarDetalhe").disabled) return;

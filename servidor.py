@@ -246,7 +246,7 @@ def salvar(pedido):
 
 
 def _imagem_de_detalhes(pedido):
-    """Monta a imagem de detalhes a partir do que a aba "Edição" mandou."""
+    """Monta a imagem da aba "Edição" e devolve (imagem, cliques que valem)."""
     caminho = _foto(pedido.get("id"))
     marcas = []
     for m in pedido.get("marcas", [])[:detalhes.MAXIMO]:
@@ -254,27 +254,35 @@ def _imagem_de_detalhes(pedido):
         marcas.append({"x": numero("x", 0.5), "y": numero("y", 0.5), "raio": numero("raio", 0.06),
                        "cx": numero("cx", 0.5), "cy": numero("cy", 0.5), "zoom": numero("zoom", 1),
                        "foto": imagem.abrir_foto(_foto(m.get("foto")))})
+    texto = bool(pedido.get("texto"))
+    cliques = [(int(x), int(y)) for x, y in pedido.get("cliques", [])]
     if pedido.get("tirar", True):
-        cliques = [(int(x), int(y)) for x, y in pedido.get("cliques", [])]
         peca = sobras.limpar(recorte.recortar(caminho), True, cliques)
         tracos = _tracos(pedido)  # o que foi restaurado na aba de compatibilidade
         if tracos:
             peca = sobras.pintar(peca, imagem.abrir_foto(caminho), tracos)
+        clique = pedido.get("clique")  # posição na imagem pronta, de 0 a 1
+        if clique and not tracos:  # depois do pincel, apaga-se com o pincel
+            ponto = detalhes.ponto_na_foto(peca, float(clique[0]) * imagem.TAMANHO,
+                                           float(clique[1]) * imagem.TAMANHO, len(marcas), texto)
+            nova = sobras.apagar_pedaco(peca, *ponto) if ponto else None
+            if nova is not None:
+                peca, cliques = nova, [*cliques, ponto]
     else:
         peca = imagem.abrir_foto(caminho)
-    return detalhes.montar(peca, marcas, bool(pedido.get("texto")))
+    return detalhes.montar(peca, marcas, texto), cliques
 
 
 def previa_detalhes(pedido):
     with _trabalho:
-        pronta = _imagem_de_detalhes(pedido)
-    return {"imagem": base64.b64encode(_jpeg(pronta, 85)).decode()}
+        pronta, cliques = _imagem_de_detalhes(pedido)
+    return {"imagem": base64.b64encode(_jpeg(pronta, 85)).decode(), "cliques": cliques}
 
 
 def salvar_detalhes(pedido):
     nome = re.sub(r"[^\w -]", "", str(pedido.get("nome", ""))).strip()[:60] or "foto"
     with _trabalho:
-        pronta = _imagem_de_detalhes(pedido)
+        pronta, _ = _imagem_de_detalhes(pedido)
         PRONTAS.mkdir(exist_ok=True)
         arquivo = PRONTAS / f"{date.today()}_{nome}_edicao_{uuid.uuid4().hex[:6]}.jpg"
         arquivo.write_bytes(_jpeg(pronta, 95))
