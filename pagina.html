@@ -276,7 +276,6 @@
       <button class="principal" id="escolherPrincipal">Escolher a foto da peça</button>
       <button id="usarAtual" hidden>Usar a foto da outra aba</button>
       <button id="textoDetalhe" type="button" aria-pressed="false" hidden></button>
-      <button id="abrirPincelDet" type="button" hidden>Restaurar partes apagadas</button>
     </div>
     <input type="file" id="arquivoPrincipal" accept="image/jpeg,image/png,image/webp,image/bmp" hidden>
     <input type="file" id="arquivoPerto" accept="image/jpeg,image/png,image/webp,image/bmp" hidden>
@@ -290,7 +289,9 @@
   <section aria-labelledby="d2">
     <h2 id="d2">Confira e salve</h2>
     <img id="previaDetalhe" alt="Prévia da imagem editada" hidden>
-    <div class="acoes"><button class="principal" id="salvarDetalhe" disabled>Salvar e baixar</button></div>
+    <div class="acoes"><button class="principal" id="salvarDetalhe" disabled>Salvar e baixar</button>
+      <button id="abrirPincelDet" type="button" hidden>Restaurar partes apagadas</button>
+    </div>
     <p id="avisoDetalhe" role="status" class="ajuda"></p>
   </section>
 </main>
