@@ -271,6 +271,7 @@
     <div class="acoes">
       <button class="principal" id="escolherPrincipal">Escolher a foto da peça</button>
       <button id="usarAtual" hidden>Usar a foto da outra aba</button>
+      <button id="tirarPeca" hidden>Tirar esta peça</button>
     </div>
     <input type="file" id="arquivoPrincipal" accept="image/jpeg,image/png,image/webp,image/bmp" hidden>
     <input type="file" id="arquivoPerto" accept="image/jpeg,image/png,image/webp,image/bmp" hidden>
@@ -1006,12 +1007,31 @@ async function trocarPrincipal(id, url, nome, tracos = [], cliques = []) {
   det.marcas.forEach(m => URL.revokeObjectURL(m.imagem.src));
   det = {id, url, nome, tracos, cliques, marcas: [], salva: false};
   $("escolherPrincipal").classList.remove("principal");
+  $("tirarPeca").hidden = false;
   pendente = null;
   $("principal").src = url;
   $("molde").hidden = false;
   $("nomeDetalhe").value = semExtensao(nome);
   listarMarcas(); circulos(); passo(); mudouDetalhe();
 }
+
+// Limpa a aba para começar outra peça. O arquivo no aparelho não é apagado.
+function tirarPeca() {
+  if (det.marcas.length && !det.salva && !confirm("Os detalhes marcados ainda não foram salvos. Tirar esta peça?")) return;
+  det.marcas.forEach(m => URL.revokeObjectURL(m.imagem.src));
+  det = {id: null, url: "", nome: "", marcas: [], salva: false};
+  pendente = null;
+  clearTimeout(esperaDet);
+  vezDet++;  // uma prévia que ainda esteja chegando é ignorada
+  $("principal").removeAttribute("src");
+  $("previaDetalhe").removeAttribute("src");
+  $("molde").hidden = $("previaDetalhe").hidden = $("tirarPeca").hidden = true;
+  $("escolherPrincipal").classList.add("principal");
+  $("nomeDetalhe").value = "";
+  $("salvarDetalhe").disabled = true;
+  listarMarcas(); circulos(); passo(); avisoDet("");
+}
+$("tirarPeca").onclick = tirarPeca;
 
 async function enviarPrincipal(arquivo) {
   try {
